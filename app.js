@@ -55,22 +55,13 @@ function categorySheet(){return sheet('选择分类',`<div class="category-chips
 function timeOptions(){return `<div class="form-row"><span>时间类型</span><div class="segmented"><button data-action="time-mode" data-mode="point" class="${timeMode==='point'?'active':''}" aria-pressed="${timeMode==='point'}">时间点</button><button data-action="time-mode" data-mode="range" class="${timeMode==='range'?'active':''}" aria-pressed="${timeMode==='range'}">时间段</button></div></div><div class="form-row"><span>${timeMode==='point'?'时间点':'起止时间'}</span><div class="time-fields"><input id="start-time" type="time" value="${timeDraft.time}" aria-label="${timeMode==='point'?'时间点':'开始时间'}">${timeMode==='range'?`<span>至</span><input id="end-time" type="time" value="${timeDraft.endTime}" aria-label="结束时间">`:''}</div></div>`;}
 function reminderOptions(){const custom=reminderMode.endsWith('-hour')||reminderMode.endsWith('-minute');return `<div class="form-row reminder-row"><span>${icon('bell')}提醒</span><div class="reminder-fields"><select id="reminder" aria-label="提醒方式">${reminderModes.map(([v,name])=>`<option value="${v}" ${reminderMode===v?'selected':''}>${name}</option>`).join('')}</select>${custom?`<label class="reminder-amount"><input id="reminder-amount" type="number" min="1" max="${reminderMode.endsWith('-hour')?8760:525600}" step="1" value="${reminderAmount}" aria-label="自定义提醒数值"><span>${reminderMode.endsWith('-hour')?'小时':'分钟'}</span></label>`:''}</div></div>`;}
 
-let storageError='';
+let storageError='',firstLaunch=false;
 function newTask(date='') { return {id:crypto.randomUUID(),title:'',notes:'',category:'生活',quadrant:2,dates:date?[date]:[],dateMode:'single',time:'',endTime:'',repeat:'none',repeatUntil:'',interval:1,repeatUnit:'day',weekdays:[1],reminder:null,subtasks:[],completions:{}}; }
 function samples(){
-  const make=(title,dates,quadrant,extra={})=>({...newTask(),title,dates,quadrant,...extra});
-  return [
-    make('四级复习',[today],2,{time:'18:00',endTime:'19:00',category:'学习',notes:'阅读一篇真题，整理容易混淆的表达。',subtasks:[{text:'完成阅读真题',done:false},{text:'整理错题',done:false}]}),
-    make('背单词',[today],2,{time:'23:00',endTime:'23:30',repeat:'daily',category:'学习'}),
-    make('买牙膏',[today],1),
-    make('文献汇报',[today,addDays(today,6)],2,{dateMode:'range',category:'学习',notes:'梳理研究背景、方法与主要结果。'}),
-    make('回复邮件',[addDays(today,1)],3,{time:'10:00',endTime:'10:30',category:'工作'}),
-    make('散步，听听音乐',[addDays(today,1)],4,{time:'19:00',endTime:'20:00'}),
-    make('整理想读的书',[],4,{category:'个人'}),
-  ];
+  return [{...newTask(today),title:'示例',notes:'可以加备注',category:'个人',pinned:true,subtasks:[{text:'可以添加子计划',done:false},{text:'点右边可收起',done:false}]}];
 }
-let db={version:1,tasks:samples(),settings:{...SOUND_DEFAULTS,categories:['生活','学习','工作'],showDone:true,layout:'list',notifications:false,workCalendar:{years:[],holidays:[],workdays:[]}},reminded:{}};
-try { const raw=localStorage.getItem(STORAGE); if(raw){const loaded=JSON.parse(raw); if(loaded.version!==1 || !Array.isArray(loaded.tasks) || !loaded.tasks.every(validateTask))throw new Error('invalid');db={...db,...loaded,settings:{...db.settings,...loaded.settings,updateRepository:loaded.settings?.updateRepository||SOUND_DEFAULTS.updateRepository},reminded:loaded.reminded||{}};} }
+let db={version:1,tasks:samples(),settings:{...SOUND_DEFAULTS,categories:['生活','学习','工作'],showDone:true,layout:'list',showTimeline:false,sortMode:'early',notifications:false,workCalendar:{years:[],holidays:[],workdays:[]}},reminded:{}};
+try { const raw=localStorage.getItem(STORAGE); firstLaunch=raw===null; if(raw){const loaded=JSON.parse(raw); if(loaded.version!==1 || !Array.isArray(loaded.tasks) || !loaded.tasks.every(validateTask))throw new Error('invalid');db={...db,...loaded,settings:{...db.settings,...loaded.settings,updateRepository:loaded.settings?.updateRepository||SOUND_DEFAULTS.updateRepository},reminded:loaded.reminded||{}};} }
 catch { storageError='本地数据读取失败。当前显示示例内容；请先导出备份，确认后再导入有效数据。'; }
 if(db.settings.layout==='timeline'){db.settings.layout='list';db.settings.showTimeline=true;}
 db.settings.showTimeline=Boolean(db.settings.showTimeline);
@@ -116,7 +107,7 @@ function toolbar(){
 function render(){
   const header=state.page==='plan'?`<div class="heading-tabs"><button class="${state.listScope!=='undated'?'active':''}" data-action="plan-all">日程</button><button data-action="show-undated" class="${state.listScope==='undated'?'active':''}">闲散待办 <small>${db.tasks.filter(t=>!t.dates.length&&!isDone(t,today)).length||''}</small></button></div>`:`<h1>${state.page==='calendar'?viewNames[state.view]:state.page==='quadrants'?'重要的事，有序去做':state.page==='profile'?'统计':({sound:'提醒与声音',data:'我的数据',display:'显示偏好',updates:'检查更新'})[state.settingsSection]||'设置'}</h1>`;
   const previousScroller=$('.time-scroll'),previousScroll=previousScroller?.scrollTop,calendarKey=state.selected+':'+state.view;
-  app.innerHTML=`<div class="shell"><aside class="sidebar"><div><div class="brand serif">${icon('calendar')}Daily Tasks</div><p>日程与待办，都放在这里。</p></div><nav class="side-nav" aria-label="主导航">${nav()}</nav><div class="side-note"><strong class="serif">慢慢来，也在向前。</strong>给重要的事留出时间，<br>也给生活留一点空白。<p>本地保存 · 个人试用版</p></div></aside><main class="main page-${state.page}"><header class="app-header ${['settings','profile'].includes(state.page)?'settings-header':''}">${state.page==='settings'&&state.settingsSection?iconBtn('left','settings-back','返回设置'):''}${header}<div class="header-actions">${iconBtn('search','search','搜索事项')}<button class="icon-btn" data-action="menu" aria-label="更多选项"><span class="dots"><i></i><i></i><i></i></span></button></div></header>${storageError?`<div class="storage-error">${esc(storageError)}</div>`:''}${state.searchOpen?`<input class="search" id="search-input" value="${esc(state.search)}" placeholder="搜索标题或备注…" aria-label="搜索事项">`:''}${state.page==='plan'?renderPlan():state.page==='calendar'?renderCalendar():state.page==='profile'?renderProfile():state.settingsSection?renderSettingsSection():renderSettings()}</main><nav class="bottom-nav" aria-label="底部导航">${nav()}</nav>${!['settings','profile'].includes(state.page)?`<button class="fab" data-action="add" aria-label="新增事项">${icon('plus')}</button>`:''}</div>`;
+  app.innerHTML=`<div class="shell"><aside class="sidebar"><div><div class="brand serif">${icon('calendar')}Daily Tasks</div><p>日程与待办，都放在这里。</p></div><nav class="side-nav" aria-label="主导航">${nav()}</nav></aside><main class="main page-${state.page}"><header class="app-header ${['settings','profile'].includes(state.page)?'settings-header':''}">${state.page==='settings'&&state.settingsSection?iconBtn('left','settings-back','返回设置'):''}${header}<div class="header-actions">${iconBtn('search','search','搜索事项')}<button class="icon-btn" data-action="menu" aria-label="更多选项"><span class="dots"><i></i><i></i><i></i></span></button></div></header>${storageError?`<div class="storage-error">${esc(storageError)}</div>`:''}${state.searchOpen?`<input class="search" id="search-input" value="${esc(state.search)}" placeholder="搜索标题或备注…" aria-label="搜索事项">`:''}${state.page==='plan'?renderPlan():state.page==='calendar'?renderCalendar():state.page==='profile'?renderProfile():state.settingsSection?renderSettingsSection():renderSettings()}</main><nav class="bottom-nav" aria-label="底部导航">${nav()}</nav>${!['settings','profile'].includes(state.page)?`<button class="fab" data-action="add" aria-label="新增事项">${icon('plus')}</button>`:''}</div>`;
   if(state.page==='calendar'&&state.view!=='month'){
     const scroller=$('.time-scroll'); if(scroller)scroller.scrollTop=previousScroller&&render.lastCalendarKey===calendarKey?previousScroll:8*60;
   }
@@ -526,6 +517,7 @@ window.dailyTasksBack=()=>{
   return false;
 };
 window.addEventListener('focus',scheduleNativeReminders);
+if(firstLaunch)persist();
 scheduleNativeReminders();
 render();setInterval(checkReminders,15000);checkReminders();
 

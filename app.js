@@ -226,7 +226,7 @@ async function selectRingtone(file){
 }
 function renderHistory(){
   if(!historyState.visible)return '';
-  return `<section class="version-history" aria-label="历史版本"><div class="history-header"><h3>返回旧版</h3>${iconBtn('close','close-history','收起旧版列表')}</div><p class="notice">谨慎操作：旧版可能缺少修复或无法读取新版数据，请先到「设置 → 我的数据」导出备份。安卓通常不允许直接覆盖安装更低版本；卸载会删除本机数据和铃声，请确认备份后再自行决定。旧版仅提供下载链接。</p>${historyState.loading?'<p>正在获取历史版本…</p>':historyState.error?`<p class="notice">${esc(historyState.error)}</p>`:historyState.releases.length?historyState.releases.map(r=>`<div class="history-version"><strong>${esc(r.version)}</strong>${r.assets.map(a=>`<a data-history-apk="true" href="${esc(a.url)}" target="_blank" rel="noopener noreferrer">下载 ${esc(a.name)}${a.size?'（'+(a.size/1048576).toFixed(1)+' MB）':''}</a>`).join('')}</div>`).join(''):'<p class="form-hint">暂时没有可下载的旧版本 APK。</p>'}</section>`;
+  return `<section class="version-history" aria-label="历史版本"><div class="history-header"><h3>返回旧版</h3>${iconBtn('close','close-history','收起旧版列表')}</div><p class="notice">谨慎操作：旧版可能缺少修复或无法读取新版数据，请先到「设置 → 我的数据」导出备份。安卓通常不允许直接覆盖安装更低版本；卸载会删除本机数据和铃声，请确认备份后再自行决定。旧版仅提供下载链接，仅包含 v1.0.0 及以后的正式版本。</p>${historyState.loading?'<p>正在获取历史版本…</p>':historyState.error?`<p class="notice">${esc(historyState.error)}</p>`:historyState.releases.length?historyState.releases.map(r=>`<div class="history-version"><strong>${esc(r.version)}</strong>${r.assets.map(a=>`<a data-history-apk="true" href="${esc(a.url)}" target="_blank" rel="noopener noreferrer">下载 ${esc(a.name)}${a.size?'（'+(a.size/1048576).toFixed(1)+' MB）':''}</a>`).join('')}</div>`).join(''):'<p class="form-hint">暂无可返回的正式版本（仅提供 v1.0.0 及以后、低于当前版本的 APK）。</p>'}</section>`;
 }
 async function showHistoricalVersions(){
   if(historyState.loading)return;

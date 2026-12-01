@@ -1,5 +1,5 @@
 export const APP_VERSION='1.0.0';
-export const APP_BUILD=20;
+export const APP_BUILD=21;
 export const DEFAULT_UPDATE_REPOSITORY='L-Poriaen/Daily-Tasks';
 export const SOUND_DEFAULTS={remindersEnabled:true,soundEnabled:true,volume:70,vibration:false,ringtoneName:'默认铃声',updateRepository:DEFAULT_UPDATE_REPOSITORY};
 export function normalizeRepository(input){
@@ -37,7 +37,7 @@ function releaseResult(release,repo,source){
   const preferred=assets.find(a=>a.name===`Daily-Tasks-${release.tag_name.startsWith('v')?release.tag_name:'v'+release.tag_name}.apk`)||assets[0];
   return {version:release.tag_name,versionCode:build,available:comparison>0||comparison===0&&build>currentBuild,page,notes:String(release.body||'').replace(/<!-- daily-tasks-build:\d+ -->/g,'').slice(0,12000),assets:preferred?[preferred]:[],source,checkedAt:new Date().toISOString()};
 }
-export async function fetchHistoricalApks(repository,fetcher=fetch){
+export async function fetchHistoricalApks(repository,fetcher=fetch,currentVersion=APP_VERSION){
   const repo=normalizeRepository(repository),results=[];
   for(let page=1;;page++){
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
@@ -49,7 +49,7 @@ export async function fetchHistoricalApks(repository,fetcher=fetch){
     }finally{clearTimeout(timer);}
     for(const release of releases){
       if(release.draft||release.prerelease||!githubLink(release.html_url,repo))continue;
-      try{if(compareVersions(release.tag_name,APP_VERSION)>=0)continue;}catch{continue;}
+      try{if(compareVersions(release.tag_name,'1.0.0')<0||compareVersions(release.tag_name,currentVersion)>=0)continue;}catch{continue;}
       const assets=(Array.isArray(release.assets)?release.assets:[]).filter(a=>/\.apk$/i.test(String(a.name))&&githubLink(a.browser_download_url,repo)&&/\.apk$/i.test(new URL(a.browser_download_url).pathname)).map(a=>({name:String(a.name),url:githubLink(a.browser_download_url,repo),size:Number(a.size)||0}));
       if(assets.length)results.push({version:release.tag_name,assets});
     }

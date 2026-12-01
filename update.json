@@ -1,30 +1,34 @@
 {
   "schemaVersion": 1,
   "tag_name": "v0.2.2",
-  "versionCode": 6,
+  "versionCode": 7,
   "html_url": "https://github.com/L-Poriaen/Daily-Tasks/releases/tag/v0.2.2",
-  "body": "Daily Tasks v0.2.2\n\n- 顶部系统区域与页面使用相同底色，缩小顶部导航及周历比例，按参考图调整手机布局。\n- 事项卡片直接显示备注，子事项可独立勾选、展开及收起；重复事项的子事项按日期分别保存。\n- 四象限合并至事项页，通过「清单 / 四象限」切换；日期、分类和筛选区域保持不变。时间轴开关移至右上角「…」。\n- 振动改用安卓原生接口，使用闹钟用途与振动通知通道；测试振动与实际提醒共用原生实现。\n- 日期标题统一使用点号，如 2026.12.01。\n- 月历、全天事项和时间格支持单行展开 / 收起，避免内容被遮挡。\n- 长按事项后可拖动选择「失败」或「删除」，失败按本次发生日期保存并取消本次提醒，删除支持撤销。\n\n使用原签名，可覆盖安装保留数据。小米 / HyperOS 的实际后台振动仍受系统振动、勿扰、通知及省电设置影响，请安装后测试。\n\n验证：27 项逻辑测试、手机交互与 320–430px 布局检查、安卓编译及签名校验通过。未在真实小米设备上执行振动测试。\n",
+  "body": "Daily Tasks v0.2.2\n\n- 顶部系统区域与页面使用相同底色，缩小顶部导航及周历比例，按参考图调整手机布局。\n- 事项卡片直接显示备注，子事项可独立勾选、展开及收起；重复事项的子事项按日期分别保存。\n- 四象限合并至事项页，通过「清单 / 四象限」切换；日期、分类和筛选区域保持不变。时间轴开关移至右上角「…」。\n- 振动改用安卓原生接口，使用闹钟用途与振动通知通道；测试振动与实际提醒共用原生实现。\n- 日期标题统一使用点号，如 2026.12.01。\n- 月历、全天事项和时间格支持单行展开 / 收起，避免内容被遮挡。\n- 长按事项后可拖动选择「失败」或「删除」，失败按本次发生日期保存并取消本次提醒，删除支持撤销。\n\n使用原签名，可覆盖安装保留数据。小米 / HyperOS 的实际后台振动仍受系统振动、勿扰、通知及省电设置影响，请安装后测试。\n\n验证：27 项逻辑测试、手机交互与 320–430px 布局检查、安卓编译及签名校验通过。未在真实小米设备上执行振动测试。\n\n\n下载修复整合（内部构建 7）：\n- 合入 v0.2.1 下载修复版的应用内原生下载、超时重试、取消、完整性与签名校验、系统安装入口。\n- 已接收完整文件时结束读取，不再等待服务器关闭连接，修复进度到满后停滞。\n- 保留 0.2.2 的全部界面、子事项、四象限、长按操作和振动调整。\n\n如果当前安装的是修复前的 0.2.2，请从本发布页手动下载一次 APK 并覆盖安装。版本名称保持 0.2.2，内部构建号已提高到 7。之后 APK 更新会使用应用内原生下载。安装时可能需要允许 Daily Tasks 安装未知应用。\n\n<!-- daily-tasks-build:7 -->\n",
   "draft": false,
   "prerelease": false,
   "assets": [
     {
       "name": "Daily-Tasks-v0.2.2.apk",
       "size": 18802414,
+      "digest": "sha256:4c5d193e8becd782f021902166e872179c9e0f2de23e3507946df04de44844dd",
       "browser_download_url": "https://github.com/L-Poriaen/Daily-Tasks/releases/download/v0.2.2/Daily-Tasks-v0.2.2.apk"
     },
     {
       "name": "SHA256SUMS.txt",
       "size": 90,
+      "digest": "sha256:3333632d9d43e9c9892b9e65b7c33091812f288b97304fe844dde1b86a84b9c0",
       "browser_download_url": "https://github.com/L-Poriaen/Daily-Tasks/releases/download/v0.2.2/SHA256SUMS.txt"
     },
     {
       "name": "default.md",
-      "size": 2899,
+      "size": 3857,
+      "digest": "sha256:40a5eb243889395fb67df5db4933e595daacba28b46185ec671b20e43be5f832",
       "browser_download_url": "https://github.com/L-Poriaen/Daily-Tasks/releases/download/v0.2.2/default.md"
     },
     {
       "name": "Daily-Tasks-v0.2.2-source.zip",
-      "size": 18945422,
+      "size": 18952749,
+      "digest": "sha256:74ff7242acd7822d4f7b1a36fb3cd8232b52d151bed372a4fec762782728ca00",
       "browser_download_url": "https://github.com/L-Poriaen/Daily-Tasks/releases/download/v0.2.2/Daily-Tasks-v0.2.2-source.zip"
     }
   ]

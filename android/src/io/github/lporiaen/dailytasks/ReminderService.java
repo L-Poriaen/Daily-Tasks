@@ -19,9 +19,13 @@ public class ReminderService extends Service {
   }
   Intent alarm=new Intent(this,AlarmActivity.class).putExtra("title",intent.getStringExtra("title")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_SINGLE_TOP);
   PendingIntent open=PendingIntent.getActivity(this,4,alarm,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-  PendingIntent stop=PendingIntent.getBroadcast(this,5,new Intent(this,StopReminderReceiver.class).setAction("STOP"),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+  PendingIntent stop=PendingIntent.getBroadcast(this,5,new Intent(this,StopReminderReceiver.class).setAction("STOP").addFlags(Intent.FLAG_RECEIVER_FOREGROUND),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
   PendingIntent tapStop=PendingIntent.getActivity(this,6,new Intent(this,StopReminderActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_NO_HISTORY),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-  try{startForeground(200,AlarmNotification.create(this,intent.getStringExtra("title"),open,tapStop,stop));}
+  try{
+   Notification notification=AlarmNotification.create(this,intent.getStringExtra("title"),open,tapStop,stop);
+   try{startForeground(200,notification);}
+   catch(Exception extensionError){startForeground(200,AlarmNotification.create(this,intent.getStringExtra("title"),open,tapStop,stop,false));}
+  }
   catch(Exception error){ReminderNotifications.error(this,"系统未能发布提醒通知，已取消响铃。请检查应用通知权限和后台限制。");finishReminder();return START_NOT_STICKY;}
   // Posting is asynchronous in SystemUI. Wait briefly for registration before
   // playing, allowing the stop actions to work even during this short wait.

@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.lporiaen.dailytasks" android:versionCode="15" android:versionName="0.3.2">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.lporiaen.dailytasks" android:versionCode="16" android:versionName="0.3.2">
   <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
+  <queries><provider android:authorities="miui.statusbar.notification.public"/></queries>
+  <queries><provider android:authorities="miui.statusbar.notification.public"/></queries>
   <uses-permission android:name="android.permission.INTERNET"/>
   <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
   <uses-permission android:name="android.permission.WAKE_LOCK"/>

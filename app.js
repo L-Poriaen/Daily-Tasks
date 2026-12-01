@@ -58,7 +58,7 @@ function reminderOptions(){const custom=reminderMode.endsWith('-hour')||reminder
 let storageError='',firstLaunch=false;
 function newTask(date='') { return {id:crypto.randomUUID(),title:'',notes:'',category:'生活',quadrant:2,dates:date?[date]:[],dateMode:'single',time:'',endTime:'',repeat:'none',repeatUntil:'',interval:1,repeatUnit:'day',weekdays:[1],reminder:null,subtasks:[],completions:{}}; }
 function samples(){
-  return [{...newTask(today),title:'示例',notes:'可以加备注',category:'个人',pinned:true,subtasks:[{text:'可以添加子计划',done:false},{text:'点右边可收起',done:false}]}];
+  return [{...newTask(today),title:'示例',notes:'可以加备注1145141919810',category:'个人',pinned:true,subtasks:[{text:'可以添加子计划，点右边可收起',done:false},{text:'长按可置顶/失败/删除',done:false},{text:'点击可编辑',done:false},{text:'点左边的框框可完成',done:false},{text:'右上方可设置排序方式等',done:false}]}];
 }
 let db={version:1,tasks:samples(),settings:{...SOUND_DEFAULTS,categories:['生活','学习','工作'],showDone:true,layout:'list',showTimeline:false,sortMode:'early',notifications:false,workCalendar:{years:[],holidays:[],workdays:[]}},reminded:{}};
 try { const raw=localStorage.getItem(STORAGE); firstLaunch=raw===null; if(raw){const loaded=JSON.parse(raw); if(loaded.version!==1 || !Array.isArray(loaded.tasks) || !loaded.tasks.every(validateTask))throw new Error('invalid');db={...db,...loaded,settings:{...db.settings,...loaded.settings,updateRepository:loaded.settings?.updateRepository||SOUND_DEFAULTS.updateRepository},reminded:loaded.reminded||{}};} }

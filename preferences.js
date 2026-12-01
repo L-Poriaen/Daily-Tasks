@@ -1,5 +1,5 @@
-export const APP_VERSION='0.4.1';
-export const APP_BUILD=19;
+export const APP_VERSION='1.0.0';
+export const APP_BUILD=20;
 export const DEFAULT_UPDATE_REPOSITORY='L-Poriaen/Daily-Tasks';
 export const SOUND_DEFAULTS={remindersEnabled:true,soundEnabled:true,volume:70,vibration:false,ringtoneName:'默认铃声',updateRepository:DEFAULT_UPDATE_REPOSITORY};
 export function normalizeRepository(input){

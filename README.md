@@ -4,7 +4,7 @@ Daily Tasks 是面向 Android 的个人日程与待办管理应用。事项和�
 
 [下载最新 APK](https://github.com/L-Poriaen/Daily-Tasks/releases/latest) · [构建说明](docs/BUILD.md) · [发布流程](docs/RELEASING.md) · [MIT 许可证](LICENSE)
 
-当前源码版本：**0.4.1**。Android 8.0 及以上，针对小米 / HyperOS 提供后台提醒设置入口。
+当前源码版本：**1.0.0**。Android 8.0 及以上，针对小米 / HyperOS 提供后台提醒设置入口。
 
 ## 功能
 

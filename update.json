@@ -1,35 +1,35 @@
 {
   "schemaVersion": 1,
-  "tag_name": "v0.3.1",
-  "versionCode": 11,
-  "html_url": "https://github.com/L-Poriaen/Daily-Tasks/releases/tag/v0.3.1",
-  "body": "Daily Tasks v0.3.1\n\n- 清单模式的长按菜单新增「置顶 / 取消置顶」，置顶状态随本地数据及事项备份保存。四象限、日历不显示置顶操作。\n- 清单模式关闭时间轴时，右上角「…」新增「排序方式」：按优先级、从早到晚、从晚到早。优先级依次为重要紧急、紧急不重要、重要不紧急、不重要不紧急；置顶事项始终在前。\n- 返回旧版板块右上角新增 × 收起按钮。\n- 后台提醒改用系统闹钟级触发，立即持久登记提醒，并在开机、安装更新、时间或精确提醒权限变化后重新登记。接收器与播放服务增加有超时保护的 CPU 唤醒锁，锁屏时保持播放，后台服务启动失败时尝试系统通知提示。\n- 提醒通知显示在锁屏并提供停止按钮；设置中新增后台提醒状态与解除省电限制入口。需要允许通知、精确提醒、小米自启动和无限制省电；系统强行停止应用后仍需重新打开。\n- 音频不足 30 秒时循环到 30 秒，超过 30 秒时完整播放一次；振动保持相同持续时间，停止提醒会同时停止声音与振动。试听也使用新时长规则。默认铃声仍为冰冰冰.mp3。\n\n版本名称 0.3.1，内部版本 11。沿用原签名，可覆盖安装保留数据。建议更新前导出备份。\n\n验证：36 项逻辑测试、Java 原生提醒时长边界测试、清单置顶/取消及持久保存/排序范围/旧版收起/后台登记的界面检查通过，Android 编译及签名校验通过。后台和锁屏提醒尚未在实体小米手机验证，不能将模拟与编译结果视为真机保证。\n\n<!-- daily-tasks-build:11 -->\n",
+  "tag_name": "v0.3.2",
+  "versionCode": 12,
+  "html_url": "https://github.com/L-Poriaen/Daily-Tasks/releases/tag/v0.3.2",
+  "body": "Daily Tasks v0.3.2\n\n- 在「检查更新 → GitHub 更新仓库」标题下方新增小字：GitHub开源项目，喜欢的话可以去点个star谢谢。\n- 提醒通知使用自定义卡片，在普通、展开和悬浮状态中均直接提供「停止提醒」按钮，不再仅依赖可能折叠的通知操作区。\n- 新增原生锁屏闹钟页面，显示时间、事项和大号停止按钮，可在锁屏上直接关闭声音及振动，无需进入主应用或解锁。\n- 通知与锁屏停止按钮通过专用广播直接停止提醒服务；主应用停止入口共用相同清理逻辑。提醒结束或在任意入口停止后，闹钟页面自动关闭。\n- 新增「锁屏闹钟显示设置」，安卓 14 及以上可开启全屏提醒权限；权限状态在提醒设置中显示。系统未允许全屏显示时仍可使用通知卡片停止按钮。\n\n版本名称 0.3.2，内部版本 12，沿用原签名，可覆盖安装保留数据。保留 0.3.1 的后台系统闹钟、置顶、排序与铃声/振动时长规则。\n\n验证：逻辑测试、界面流程、Android 编译及签名校验通过。APK 已包含原生锁屏页面、专用停止广播和通知卡片资源。锁屏通知样式及全屏权限受手机系统控制，尚未在实体小米手机验证；请更新后退到桌面和锁屏分别测试停止按钮。\n\n<!-- daily-tasks-build:12 -->\n",
   "draft": false,
   "prerelease": false,
   "assets": [
     {
-      "name": "Daily-Tasks-v0.3.1.apk",
-      "size": 18822887,
-      "digest": "sha256:809f663db1c15e186144039b08f85628041963a65475b9a148fce5bf046d2e09",
-      "browser_download_url": "https://github.com/L-Poriaen/Daily-Tasks/releases/download/v0.3.1/Daily-Tasks-v0.3.1.apk"
+      "name": "Daily-Tasks-v0.3.2.apk",
+      "size": 18831161,
+      "digest": "sha256:0d8b1c917237a234250d6928512267837387e489f5c5f4fa890931aca9b90fb2",
+      "browser_download_url": "https://github.com/L-Poriaen/Daily-Tasks/releases/download/v0.3.2/Daily-Tasks-v0.3.2.apk"
     },
     {
       "name": "SHA256SUMS.txt",
       "size": 90,
-      "digest": "sha256:c7c4308c70c47dd613521a5b6d3b1d6aeacaf1edf5aebba987a8a5998a9b45a7",
-      "browser_download_url": "https://github.com/L-Poriaen/Daily-Tasks/releases/download/v0.3.1/SHA256SUMS.txt"
+      "digest": "sha256:d5c0ff23f6214d3cd77d3d526e0560357ca9f04db4d02c0c2cc8e86278147baf",
+      "browser_download_url": "https://github.com/L-Poriaen/Daily-Tasks/releases/download/v0.3.2/SHA256SUMS.txt"
     },
     {
       "name": "default.md",
-      "size": 3576,
-      "digest": "sha256:8250636a9ed16b39df90107311afd65b0f632e47f08112177426ee558bd6dab9",
-      "browser_download_url": "https://github.com/L-Poriaen/Daily-Tasks/releases/download/v0.3.1/default.md"
+      "size": 4782,
+      "digest": "sha256:be80c3ef649fed126a78cf2bbf70d75debcba3c8d5cfb7422c3e76a14f7b20e5",
+      "browser_download_url": "https://github.com/L-Poriaen/Daily-Tasks/releases/download/v0.3.2/default.md"
     },
     {
-      "name": "Daily-Tasks-v0.3.1-source.zip",
-      "size": 18963868,
-      "digest": "sha256:7031026fbe1b4848e5df833a0cd8b7e25585d59b451fff5e4fca103c4300fbdb",
-      "browser_download_url": "https://github.com/L-Poriaen/Daily-Tasks/releases/download/v0.3.1/Daily-Tasks-v0.3.1-source.zip"
+      "name": "Daily-Tasks-v0.3.2-source.zip",
+      "size": 18967407,
+      "digest": "sha256:9b93b99469d326f715af6c216ca4f4db2aeffbdc5e655b976fd396424037acd4",
+      "browser_download_url": "https://github.com/L-Poriaen/Daily-Tasks/releases/download/v0.3.2/Daily-Tasks-v0.3.2-source.zip"
     }
   ]
 }

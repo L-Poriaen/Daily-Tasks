@@ -1,0 +1,9 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {APP_VERSION,compareVersions,normalizeRepository,fetchUpdate} from '../preferences.js';
+test('仓库地址解析与输入验证',()=>{assert.equal(normalizeRepository('https://github.com/me/planner/'),'me/planner');assert.equal(normalizeRepository('me/planner'),'me/planner');for(const x of ['https://evil.com/me/planner','me','../planner'])assert.throws(()=>normalizeRepository(x));});
+test('版本按数字比较，正式版本优于预发行',()=>{assert.equal(compareVersions('v0.10.0','0.2.0'),1);assert.equal(compareVersions('0.1.0','v0.1.0'),0);assert.equal(compareVersions('0.1.0-beta.2','0.1.0-beta.11'),-1);assert.equal(compareVersions('0.1.0','0.1.0-rc.1'),1);assert.throws(()=>compareVersions('latest','0.1.0'));});
+const futureVersion=(Number(APP_VERSION.split('.')[0])+1)+'.0.0';
+const release={tag_name:'v'+futureVersion,html_url:'https://github.com/me/planner/releases/tag/v0.2.0',body:'New version',assets:[{name:'planner.apk',size:1024,browser_download_url:'https://github.com/me/planner/releases/download/v0.2.0/planner.apk'}]};
+test('检查新版本并返回仓库发布资源',async()=>{let url;const r=await fetchUpdate('me/planner',async u=>{url=u;return {ok:true,json:async()=>release}});assert.equal(url,'https://api.github.com/repos/me/planner/releases/latest');assert.equal(r.available,true);assert.equal(r.assets[0].name,'planner.apk');});
+test('相同版本、不安全资源和没有发布版本的处理',async()=>{const r=await fetchUpdate('me/planner',async()=>({ok:true,json:async()=>({...release,tag_name:'v'+APP_VERSION,assets:[{browser_download_url:'https://evil.com/install.exe'}]})}));assert.equal(r.available,false);assert.equal(r.assets.length,0);await assert.rejects(fetchUpdate('me/planner',async()=>({ok:false,status:404})),/正式发布/);await assert.rejects(fetchUpdate('me/planner',async()=>({ok:false,status:403})),/限制/);});

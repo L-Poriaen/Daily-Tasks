@@ -1,36 +1,36 @@
 {
   "schemaVersion": 1,
   "tag_name": "v0.3.2",
-  "versionCode": 16,
-  "sourceCommit": "8f218d3580d9ce0fdb634c751af90dd98ffd2161",
-  "sourceUrl": "https://github.com/L-Poriaen/Daily-Tasks/commit/8f218d3580d9ce0fdb634c751af90dd98ffd2161",
+  "versionCode": 17,
+  "sourceCommit": "55ef5d51046ee397eab357871cda6fe6c0119eb7",
+  "sourceUrl": "https://github.com/L-Poriaen/Daily-Tasks/commit/55ef5d51046ee397eab357871cda6fe6c0119eb7",
   "html_url": "https://github.com/L-Poriaen/Daily-Tasks/releases/tag/v0.3.2",
-  "body": "Daily Tasks v0.3.2 焦点通知试用版（内部版本 16）\n\n- 按小米官方开发文档添加焦点通知 / 超级岛扩展，读取系统协议：OS2 使用焦点通知，OS3 增加超级岛摘要、展开及息屏数据。\n- 焦点卡片提供「停止提醒」动作，与普通通知共用关闭铃声及振动的入口。\n- 保留标准通知，未获焦点权限时退回普通通知，不使用媒体播放卡片或自定义 RemoteViews。\n- 设置页增加系统支持与焦点通知授权状态，权限查询在后台执行。通知已登记不代表焦点通知已显示。\n\n这是接口兼容试用版，尚未取得小米焦点通知/超级岛正式权益。官方要求开通服务、配置 App ID 与证书指纹、完成场景审核及联调验证；代码不能绕过系统授权，仍可能仅显示通知栏卡片。未连接小米 18 真机验证。\n\n版本仍为 0.3.2，内部版本由 15 升至 16，沿用官方签名，可覆盖安装保留事项；源码同步提交。开通步骤见 docs/XIAOMI_FOCUS.md。\n\n<!-- daily-tasks-build:16 -->\n\nSource: https://github.com/L-Poriaen/Daily-Tasks/commit/8f218d3580d9ce0fdb634c751af90dd98ffd2161\n",
+  "body": "Daily Tasks v0.3.2 媒体卡片恢复版（内部版本 17）\n\n- 按用户选择恢复此前确认能够显示和关闭的系统媒体卡片。\n- 锁屏或后台提醒时，可使用卡片上的暂停 / 停止按钮同时关闭铃声和振动；点按卡片也可停止。\n- 移除闹钟样式卡片及小米焦点通知 / 超级岛尝试和对应状态展示。\n- 保留通知权限检查、后台定时提醒、铃声时长规则、原有日程与待办功能。\n\n外部版本号仍为 0.3.2，内部版本由 16 提高至 17，沿用原正式签名，可直接覆盖安装保留事项。对应源码同步提交到仓库。\n\n已验证 Android 编译、签名、更新版本比较及媒体卡片控制入口。此前媒体方案已由用户确认能提醒和关闭；本次构建仍需在实机确认系统显示效果。\n\n<!-- daily-tasks-build:17 -->\n\nSource: https://github.com/L-Poriaen/Daily-Tasks/commit/55ef5d51046ee397eab357871cda6fe6c0119eb7\n",
   "draft": false,
   "prerelease": false,
   "assets": [
     {
       "name": "Daily-Tasks-v0.3.2.apk",
-      "size": 18839415,
-      "digest": "sha256:bafb77710c5206979a127b5a6faa520be2c9f9c9fa381f34e341b6a954d0cf89",
+      "size": 18835319,
+      "digest": "sha256:5dfa499361f0079b8763916343a4f8f7fe306694f64f80bb87f39e4a383e7eec",
       "browser_download_url": "https://github.com/L-Poriaen/Daily-Tasks/releases/download/v0.3.2/Daily-Tasks-v0.3.2.apk"
     },
     {
       "name": "SHA256SUMS.txt",
       "size": 90,
-      "digest": "sha256:2873b9a099f0d27e7df51c3e1026f8c266f94118945e551785b880e5c04ae067",
+      "digest": "sha256:224912c620c60e24a4c8e3e647ccbc494a5b661cecbf806d44e4e7b97182d48e",
       "browser_download_url": "https://github.com/L-Poriaen/Daily-Tasks/releases/download/v0.3.2/SHA256SUMS.txt"
     },
     {
       "name": "default.md",
-      "size": 2646,
-      "digest": "sha256:71a288da04dca3e4e65c0c5e9ca0c143168cdd212d790bed09747903354a4709",
+      "size": 1603,
+      "digest": "sha256:7c2d8ab6334bf2b53fadcf175b4ed8cb78525a70a1d2af89a942147a30362536",
       "browser_download_url": "https://github.com/L-Poriaen/Daily-Tasks/releases/download/v0.3.2/default.md"
     },
     {
       "name": "Daily-Tasks-v0.3.2-source.zip",
-      "size": 18988323,
-      "digest": "sha256:0fd5c5495944e95124a1864215b91279cb4324c99489c97bfc10ef2ffaa4ee71",
+      "size": 18983027,
+      "digest": "sha256:7e22010e0708a3c9e5cf098d5bf15545892c088ff8cf53df04aeff63b8b2d4a5",
       "browser_download_url": "https://github.com/L-Poriaen/Daily-Tasks/releases/download/v0.3.2/Daily-Tasks-v0.3.2-source.zip"
     }
   ]

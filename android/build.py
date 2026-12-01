@@ -17,6 +17,11 @@ PLATFORM=Path(sdk)/'platforms/android-35/android.jar' if sdk else TOOLS/'platfor
 if not PLATFORM.is_file() or not (BUILD/'aapt2.exe').is_file():raise SystemExit('Install Android SDK Platform 35 and Build Tools; set ANDROID_HOME')
 OUT=ROOT/'outputs';OUT.mkdir(exist_ok=True)
 WORK=ROOT/'work/android-build';WORK.mkdir(exist_ok=True)
+# Rebuild generated resources and classes from the current source only. In
+# particular, removed anonymous callbacks must not survive in classes.jar.
+for folder in ('compiled','classes','dex'):
+ generated=WORK/folder
+ if generated.exists():shutil.rmtree(generated)
 ASSETS=WORK/'assets/www';ASSETS.mkdir(parents=True,exist_ok=True)
 def run(*args):
  print('Running',Path(str(args[0])).name,flush=True)

@@ -1,31 +1,31 @@
 {
   "schemaVersion": 1,
-  "tag_name": "v0.2.1",
-  "versionCode": 5,
-  "html_url": "https://github.com/L-Poriaen/Daily-Tasks/releases/tag/v0.2.1",
-  "body": "Daily Tasks v0.2.1\n\n建立正式 GitHub 更新渠道：\n- 应用内检查最新正式 Release，主地址失败时自动尝试两处官方备用检查地址。\n- 发布前验证安装包签名，上传 APK、SHA-256 校验文件、安装说明和源码备份。\n- 上传中断可继续；全部文件校验通过后才公开发布并更新版本清单。\n- 与旧版使用同一签名，可直接覆盖安装保留数据。\n\n同时包含 0.1.2 的页面留白、提醒主动停止、统计页和日程 / 闲散待办调整。\n\n小米 / HyperOS 请允许通知、精确提醒、自启动，并设置无限制省电。更新需要下载 APK 后由用户确认安装。\n",
+  "tag_name": "v0.2.2",
+  "versionCode": 6,
+  "html_url": "https://github.com/L-Poriaen/Daily-Tasks/releases/tag/v0.2.2",
+  "body": "Daily Tasks v0.2.2\n\n- 顶部系统区域与页面使用相同底色，缩小顶部导航及周历比例，按参考图调整手机布局。\n- 事项卡片直接显示备注，子事项可独立勾选、展开及收起；重复事项的子事项按日期分别保存。\n- 四象限合并至事项页，通过「清单 / 四象限」切换；日期、分类和筛选区域保持不变。时间轴开关移至右上角「…」。\n- 振动改用安卓原生接口，使用闹钟用途与振动通知通道；测试振动与实际提醒共用原生实现。\n- 日期标题统一使用点号，如 2026.12.01。\n- 月历、全天事项和时间格支持单行展开 / 收起，避免内容被遮挡。\n- 长按事项后可拖动选择「失败」或「删除」，失败按本次发生日期保存并取消本次提醒，删除支持撤销。\n\n使用原签名，可覆盖安装保留数据。小米 / HyperOS 的实际后台振动仍受系统振动、勿扰、通知及省电设置影响，请安装后测试。\n\n验证：27 项逻辑测试、手机交互与 320–430px 布局检查、安卓编译及签名校验通过。未在真实小米设备上执行振动测试。\n",
   "draft": false,
   "prerelease": false,
   "assets": [
     {
-      "name": "Daily-Tasks-v0.2.1.apk",
-      "size": 18777765,
-      "browser_download_url": "https://github.com/L-Poriaen/Daily-Tasks/releases/download/v0.2.1/Daily-Tasks-v0.2.1.apk"
+      "name": "Daily-Tasks-v0.2.2.apk",
+      "size": 18802414,
+      "browser_download_url": "https://github.com/L-Poriaen/Daily-Tasks/releases/download/v0.2.2/Daily-Tasks-v0.2.2.apk"
     },
     {
       "name": "SHA256SUMS.txt",
       "size": 90,
-      "browser_download_url": "https://github.com/L-Poriaen/Daily-Tasks/releases/download/v0.2.1/SHA256SUMS.txt"
+      "browser_download_url": "https://github.com/L-Poriaen/Daily-Tasks/releases/download/v0.2.2/SHA256SUMS.txt"
     },
     {
       "name": "default.md",
-      "size": 3608,
-      "browser_download_url": "https://github.com/L-Poriaen/Daily-Tasks/releases/download/v0.2.1/default.md"
+      "size": 2899,
+      "browser_download_url": "https://github.com/L-Poriaen/Daily-Tasks/releases/download/v0.2.2/default.md"
     },
     {
-      "name": "Daily-Tasks-v0.2.1-source.zip",
-      "size": 18938592,
-      "browser_download_url": "https://github.com/L-Poriaen/Daily-Tasks/releases/download/v0.2.1/Daily-Tasks-v0.2.1-source.zip"
+      "name": "Daily-Tasks-v0.2.2-source.zip",
+      "size": 18945422,
+      "browser_download_url": "https://github.com/L-Poriaen/Daily-Tasks/releases/download/v0.2.2/Daily-Tasks-v0.2.2-source.zip"
     }
   ]
 }

@@ -103,10 +103,10 @@ public class MainActivity extends Activity {
             }
         });
         web.loadUrl(ORIGIN+"/assets/index.html");
-        AlarmScheduler.schedule(this);
+        ReminderNotifications.ensureChannel(this);AlarmScheduler.schedule(this);
     }
     void openExternal(Uri uri){if(ApkUpdater.isApk(uri)){updater.start(uri.toString(),0,"");return;}try{startActivity(new Intent(Intent.ACTION_VIEW,uri));}catch(Exception e){message("没有可用的浏览器，请安装浏览器后重试。");}}
-    @Override protected void onResume(){super.onResume();if(updater!=null)updater.resume();AlarmScheduler.schedule(this);}
+    @Override protected void onResume(){super.onResume();if(updater!=null)updater.resume();AlarmScheduler.schedule(this);if(web!=null)web.evaluateJavascript("window.dailyTasksRefreshReminderStatus && window.dailyTasksRefreshReminderStatus()",null);}
     void message(String text){runOnUiThread(()->android.widget.Toast.makeText(this,text,android.widget.Toast.LENGTH_LONG).show());}
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
@@ -123,7 +123,7 @@ public class MainActivity extends Activity {
     class Bridge {
         @JavascriptInterface public void openHistoricalApk(String address){try{Uri uri=Uri.parse(address);if(ApkUpdater.isApk(uri)&&"github.com".equals(uri.getHost())&&uri.getPath().startsWith("/L-Poriaen/Daily-Tasks/releases/download/"))runOnUiThread(()->{try{startActivity(new Intent(Intent.ACTION_VIEW,uri));}catch(Exception error){message("请安装浏览器后再下载旧版。");}});}catch(Exception ignored){}}
         @JavascriptInterface public void downloadUpdate(String url,long size,String digest){runOnUiThread(()->updater.start(url,size,digest));}
-        @JavascriptInterface public int versionCode(){return 12;}
+        @JavascriptInterface public int versionCode(){return 13;}
         @JavascriptInterface public void chooseAlarmRingtone(){runOnUiThread(()->MainActivity.this.chooseAlarmRingtone());}
         @JavascriptInterface public String ringtoneInfo(){return RingtoneStore.info(MainActivity.this);}
         @JavascriptInterface public void previewRingtone(int volume){runOnUiThread(()->{
@@ -137,8 +137,32 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String activeReminder(){return getSharedPreferences("native",MODE_PRIVATE).getString("activeReminder","null");}
         @JavascriptInterface public String platform(){return "android";}
         @JavascriptInterface public void openUrl(String url){try{Uri uri=Uri.parse(url);if("https".equals(uri.getScheme())&&"github.com".equals(uri.getHost()))runOnUiThread(()->openExternal(uri));}catch(Exception ignored){}}
-        @JavascriptInterface public void requestNotifications(){runOnUiThread(()->{if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},51);else startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName()));});}
-        @JavascriptInterface public String reminderStatus(){try{JSONObject result=new JSONObject();NotificationManager nm=(NotificationManager)getSystemService(NOTIFICATION_SERVICE);android.os.PowerManager pm=(android.os.PowerManager)getSystemService(POWER_SERVICE);result.put("notifications",nm.areNotificationsEnabled());result.put("fullScreen",Build.VERSION.SDK_INT<34||nm.canUseFullScreenIntent());NotificationChannel channel=nm.getNotificationChannel("reminders-v4");result.put("channel",channel==null||channel.getImportance()!=NotificationManager.IMPORTANCE_NONE);result.put("battery",pm.isIgnoringBatteryOptimizations(getPackageName()));result.put("count",getSharedPreferences("native",MODE_PRIVATE).getInt("count",0));result.put("error",getSharedPreferences("native",MODE_PRIVATE).getString("scheduleError","")+getSharedPreferences("native",MODE_PRIVATE).getString("reminderError",""));return result.toString();}catch(Exception error){return "{}";}}
+        @JavascriptInterface public void prepareReminderNotifications(){runOnUiThread(()->{
+            ReminderNotifications.ensureChannel(MainActivity.this);
+            if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},51);return;}
+            if(!ReminderNotifications.allowed(MainActivity.this)){message("请开启应用通知和事项闹钟提醒，否则后台无法显示停止按钮。");new Bridge().requestNotifications();}
+        });}
+        @JavascriptInterface public void testReminderNotification(){runOnUiThread(()->{
+            ReminderNotifications.ensureChannel(MainActivity.this);
+            if(!ReminderNotifications.allowed(MainActivity.this)){message("请先允许应用通知，再进行后台提醒测试。");new Bridge().requestNotifications();return;}
+            AlarmManager manager=(AlarmManager)getSystemService(ALARM_SERVICE);
+            if(Build.VERSION.SDK_INT>=31&&!manager.canScheduleExactAlarms()){message("请先允许精确提醒，再进行锁屏测试。");new Bridge().requestExactAlarms();return;}
+            Intent test=new Intent(MainActivity.this,AlarmReceiver.class).putExtra("title","测试提醒 · 请在通知栏或锁屏停止").putExtra("testReminder",true).putExtra("sound",true).putExtra("vibrate",true).putExtra("volume",70);
+            PendingIntent pending=PendingIntent.getBroadcast(MainActivity.this,99001,test,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+            PendingIntent show=PendingIntent.getActivity(MainActivity.this,0,new Intent(MainActivity.this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+            manager.setAlarmClock(new AlarmManager.AlarmClockInfo(System.currentTimeMillis()+15000,show),pending);
+            message("15 秒后测试提醒，请退到桌面或锁屏，再尝试停止按钮。测试最多持续 30 秒。");
+        });}
+        @JavascriptInterface public void requestNotifications(){runOnUiThread(()->{
+            try{
+                NotificationManager manager=ReminderNotifications.manager(MainActivity.this);
+                NotificationChannel channel=manager.getNotificationChannel(ReminderNotifications.CHANNEL);
+                if(manager.areNotificationsEnabled()&&channel!=null&&channel.getImportance()==NotificationManager.IMPORTANCE_NONE)
+                    startActivity(new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName()).putExtra(Settings.EXTRA_CHANNEL_ID,ReminderNotifications.CHANNEL));
+                else startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName()));
+            }catch(Exception error){startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));}
+        });}
+        @JavascriptInterface public String reminderStatus(){try{JSONObject result=new JSONObject();NotificationManager nm=(NotificationManager)getSystemService(NOTIFICATION_SERVICE);android.os.PowerManager pm=(android.os.PowerManager)getSystemService(POWER_SERVICE);result.put("notifications",ReminderNotifications.allowed(MainActivity.this));result.put("fullScreen",Build.VERSION.SDK_INT<34||nm.canUseFullScreenIntent());NotificationChannel channel=nm.getNotificationChannel("reminders-v4");result.put("channel",channel==null||channel.getImportance()!=NotificationManager.IMPORTANCE_NONE);result.put("battery",pm.isIgnoringBatteryOptimizations(getPackageName()));result.put("count",getSharedPreferences("native",MODE_PRIVATE).getInt("count",0));result.put("error",getSharedPreferences("native",MODE_PRIVATE).getString("scheduleError","")+getSharedPreferences("native",MODE_PRIVATE).getString("reminderError",""));return result.toString();}catch(Exception error){return "{}";}}
         @JavascriptInterface public void requestAlarmDisplay(){runOnUiThread(()->{try{if(Build.VERSION.SDK_INT>=34)startActivity(new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,Uri.parse("package:"+getPackageName())));else startActivity(new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName()).putExtra(Settings.EXTRA_CHANNEL_ID,"reminders-v4"));}catch(Exception error){startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName()));}});}
         @JavascriptInterface public void requestBackgroundPower(){runOnUiThread(()->{try{startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,Uri.parse("package:"+getPackageName())));}catch(Exception error){startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));}});}
         @JavascriptInterface public String alarmStatus(){return Build.VERSION.SDK_INT<31||((AlarmManager)getSystemService(ALARM_SERVICE)).canScheduleExactAlarms()?"exact":"approximate";}

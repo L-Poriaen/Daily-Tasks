@@ -23,7 +23,9 @@ public class AlarmActivity extends Activity {
  }};
  int dp(int value){return Math.round(value*getResources().getDisplayMetrics().density);}
  @Override public void onCreate(Bundle state){
-  super.onCreate(state);setShowWhenLocked(true);setTurnScreenOn(true);
+  super.onCreate(state);
+  if(Build.VERSION.SDK_INT>=27){setShowWhenLocked(true);setTurnScreenOn(true);}
+  else getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED|WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
   getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
   getWindow().setStatusBarColor(0xfffffff0);getWindow().setNavigationBarColor(0xfffffff0);
   getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);

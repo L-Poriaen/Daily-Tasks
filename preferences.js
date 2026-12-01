@@ -1,5 +1,5 @@
 export const APP_VERSION='0.4.1';
-export const APP_BUILD=18;
+export const APP_BUILD=19;
 export const DEFAULT_UPDATE_REPOSITORY='L-Poriaen/Daily-Tasks';
 export const SOUND_DEFAULTS={remindersEnabled:true,soundEnabled:true,volume:70,vibration:false,ringtoneName:'默认铃声',updateRepository:DEFAULT_UPDATE_REPOSITORY};
 export function normalizeRepository(input){
@@ -78,6 +78,29 @@ export async function fetchUpdate(repository,fetcher=fetch){
     finally{clearTimeout(timer);}
   }
   throw firstError||Error('暂时无法连接 GitHub 更新渠道，请稍后重试。');
+}
+export async function fetchAvailableUpdates(repository,fetcher=fetch){
+  const repo=normalizeRepository(repository),results=[];
+  const sorted=items=>[...new Map(items.map(r=>[r.version+':'+r.versionCode,r])).values()].sort((a,b)=>compareVersions(b.version,a.version)||b.versionCode-a.versionCode);
+  try{
+    for(let page=1;;page++){
+      const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
+      let releases;
+      try{
+        const response=await fetcher(`https://api.github.com/repos/${repo.split('/').map(encodeURIComponent).join('/')}/releases?per_page=100&page=${page}`,{headers:{Accept:'application/vnd.github+json'},signal:controller.signal,cache:'no-store'});
+        if(!response.ok)throw Error('暂时无法获取完整版本列表。');
+        releases=await response.json();if(!Array.isArray(releases))throw Error('版本列表格式不正确。');
+      }finally{clearTimeout(timer);}
+      for(const release of releases){
+        try{const result=releaseResult(release,repo,'GitHub Releases');if(result.available&&result.assets.length)results.push(result);}catch{}
+      }
+      if(releases.length<100)break;
+    }
+    return {releases:sorted(results),partial:false,checkedAt:new Date().toISOString()};
+  }catch{
+    const latest=await fetchUpdate(repo,fetcher);
+    return {releases:sorted([...results,...(latest.available&&latest.assets.length?[latest]:[])]),partial:true,checkedAt:new Date().toISOString()};
+  }
 }
 let audioDB;
 async function openAudioDB(){

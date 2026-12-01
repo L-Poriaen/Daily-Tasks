@@ -123,7 +123,7 @@ public class MainActivity extends Activity {
     class Bridge {
         @JavascriptInterface public void openHistoricalApk(String address){try{Uri uri=Uri.parse(address);if(ApkUpdater.isApk(uri)&&"github.com".equals(uri.getHost())&&uri.getPath().startsWith("/L-Poriaen/Daily-Tasks/releases/download/"))runOnUiThread(()->{try{startActivity(new Intent(Intent.ACTION_VIEW,uri));}catch(Exception error){message("请安装浏览器后再下载旧版。");}});}catch(Exception ignored){}}
         @JavascriptInterface public void downloadUpdate(String url,long size,String digest){runOnUiThread(()->updater.start(url,size,digest));}
-        @JavascriptInterface public int versionCode(){return 18;}
+        @JavascriptInterface public int versionCode(){return 19;}
         @JavascriptInterface public void chooseAlarmRingtone(){runOnUiThread(()->MainActivity.this.chooseAlarmRingtone());}
         @JavascriptInterface public String ringtoneInfo(){return RingtoneStore.info(MainActivity.this);}
         @JavascriptInterface public void previewRingtone(int volume){runOnUiThread(()->{

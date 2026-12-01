@@ -139,7 +139,7 @@ def main():
     if REPLACE or release['draft']:
         request('PATCH',f"/repos/{REPO}/releases/{release['id']}",{'body':notes})
     if release['draft']:
-        request('PATCH',f"/repos/{REPO}/releases/{release['id']}",{'draft':False,'make_latest':'true'})
+        request('PATCH',f"/repos/{REPO}/releases/{release['id']}",{'tag_name':tag,'target_commitish':source_report['commit'],'draft':False,'make_latest':'true'})
     latest=request('GET',f'/repos/{REPO}/releases/latest?verify={time.time_ns()}',authenticated=False)
     if latest['tag_name']!=tag: raise RuntimeError('Latest release does not match the published version')
     public_assets={a['name']:a for a in latest['assets']}

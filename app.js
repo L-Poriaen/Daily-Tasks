@@ -200,14 +200,7 @@ const historyState={visible:false,loading:false,releases:[],error:''};
 const ringtoneReady=loadRingtone().then(blob=>{ringtoneBlob=blob;}).catch(()=>{});
 let activeWebReminder=null, reminderBannerTimer;
 window.dailyTasksRefreshReminderStatus=()=>{if(state.page==='settings'&&state.settingsSection==='sound')render();};
-function nativeFocusStatus(focus){
-  if(!focus)return '';
-  const version=Number(focus.protocol)||0, permission=focus.permission;
-  const support=version>=3?'超级岛':version===2?'焦点通知':version===1?'旧版焦点通知':'未检测到支持';
-  const grant=permission==='allowed'?'系统已允许':permission==='denied'?'系统未授权':'权限未能确认';
-  return `<br>小米焦点通知：${support} · ${grant}${version>=2?'<br>已尝试焦点通知扩展；是否在桌面或锁屏显示由系统决定。未授权时保留普通通知。':version===1?'<br>当前旧版协议暂用普通通知。':''}${permission==='denied'?'<br>焦点通知可能需要在系统中开启；若没有开关，应用需先在小米开发者平台开通并通过审核。':''}`;
-}
-function nativeReminderStatus(){try{if(!nativeAndroid?.reminderStatus)return '';const status=JSON.parse(nativeAndroid.reminderStatus());return `<p class="notice">后台提醒检查：通知${status.notifications&&status.channel?'已允许':'未允许或通道已关闭'} · 精确提醒${nativeAndroid.alarmStatus()==='exact'?'已允许':'未允许'} · 后台省电${status.battery?'已解除限制':'受系统限制'}<br>已登记 ${Number(status.count)||0} 条系统提醒。${!status.notifications||!status.channel?'<br><strong>通知未允许时不响铃，避免后台无法关闭。请点「开启通知 / 系统设置」允许通知，并开启锁屏显示和悬浮通知。</strong>':''}${status.fullScreen===false?'<br>锁屏闹钟全屏显示尚未允许，可在下方开启。':''}${nativeFocusStatus(status.focus)}${status.error?'<br>'+esc(status.error):''}</p>`;}catch{return '';}}
+function nativeReminderStatus(){try{if(!nativeAndroid?.reminderStatus)return '';const status=JSON.parse(nativeAndroid.reminderStatus());return `<p class="notice">后台提醒检查：通知${status.notifications&&status.channel?'已允许':'未允许或通道已关闭'} · 精确提醒${nativeAndroid.alarmStatus()==='exact'?'已允许':'未允许'} · 后台省电${status.battery?'已解除限制':'受系统限制'}<br>已登记 ${Number(status.count)||0} 条系统提醒。${!status.notifications||!status.channel?'<br><strong>通知未允许时不响铃，避免后台无法关闭。请点「开启通知 / 系统设置」允许通知，并开启锁屏显示和悬浮通知。</strong>':''}${status.fullScreen===false?'<br>锁屏闹钟全屏显示尚未允许，可在下方开启。':''}${status.error?'<br>'+esc(status.error):''}</p>`;}catch{return '';}}
 function testVibration(){if(nativeAndroid?.testVibration){const result=nativeAndroid.testVibration();toast(result==='ok'?'已发送安卓振动测试。若仍无振动，请检查系统振动、勿扰模式及应用通知中的振动开关。':result==='unsupported'?'设备未检测到振动器。':'系统未能启动振动，请检查应用通知与系统振动设置。');return;}if(!navigator.vibrate||!navigator.vibrate([400,180,400]))toast('当前设备或浏览器不支持振动。');else toast('已发送振动测试。');}
 function stopRingtonePreview(){ringtonePlayer.stop();nativeAndroid?.stopRingtonePreview?.();}
 function ringtoneName(){try{if(nativeAndroid?.ringtoneInfo)return JSON.parse(nativeAndroid.ringtoneInfo()).name;}catch{}return ringtoneBlob?db.settings.ringtoneName:'默认铃声 · 冰冰冰.mp3';}

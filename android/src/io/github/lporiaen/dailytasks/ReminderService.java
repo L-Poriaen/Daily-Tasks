@@ -4,8 +4,9 @@ import android.content.*;
 import android.media.*;
 import android.os.*;
 public class ReminderService extends Service {
+ android.media.session.MediaSession session;
  MediaPlayer player;PowerManager.WakeLock wakeLock;Handler handler=new Handler(Looper.getMainLooper());
- void stopMedia(){handler.removeCallbacksAndMessages(null);if(player!=null){player.release();player=null;}VibrationHelper.stop(this);if(wakeLock!=null&&wakeLock.isHeld())wakeLock.release();wakeLock=null;}
+ void stopMedia(){handler.removeCallbacksAndMessages(null);if(session!=null){session.setActive(false);session.release();session=null;}if(player!=null){player.release();player=null;}VibrationHelper.stop(this);if(wakeLock!=null&&wakeLock.isHeld())wakeLock.release();wakeLock=null;}
  void finishReminder(){stopMedia();getSharedPreferences("native",MODE_PRIVATE).edit().remove("activeReminder").apply();stopForeground(true);stopSelf();}
  @Override public int onStartCommand(Intent intent,int flags,int startId){
   if(intent==null){stopSelf();return START_NOT_STICKY;}
@@ -21,11 +22,23 @@ public class ReminderService extends Service {
   PendingIntent open=PendingIntent.getActivity(this,4,alarm,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
   PendingIntent stop=PendingIntent.getBroadcast(this,5,new Intent(this,StopReminderReceiver.class).setAction("STOP").addFlags(Intent.FLAG_RECEIVER_FOREGROUND),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
   PendingIntent tapStop=PendingIntent.getActivity(this,6,new Intent(this,StopReminderActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_NO_HISTORY),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-  try{
-   Notification notification=AlarmNotification.create(this,intent.getStringExtra("title"),open,tapStop,stop);
-   try{startForeground(200,notification);}
-   catch(Exception extensionError){startForeground(200,AlarmNotification.create(this,intent.getStringExtra("title"),open,tapStop,stop,false));}
-  }
+  session=new android.media.session.MediaSession(this,"DailyTasksReminder");
+  session.setCallback(new android.media.session.MediaSession.Callback(){
+   @Override public void onStop(){finishReminder();}
+   @Override public void onPause(){finishReminder();}
+  });
+  session.setMetadata(new MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE,intent.getStringExtra("title")).putString(MediaMetadata.METADATA_KEY_ARTIST,"Daily Tasks · 停止提醒").build());
+  session.setPlaybackState(new android.media.session.PlaybackState.Builder().setActions(android.media.session.PlaybackState.ACTION_STOP|android.media.session.PlaybackState.ACTION_PAUSE).setState(android.media.session.PlaybackState.STATE_PLAYING,0,1).build());session.setActive(true);
+  int stopIcon=getResources().getIdentifier("ic_stop","drawable",getPackageName());
+  int reminderIcon=getResources().getIdentifier("ic_reminder","drawable",getPackageName());
+  Notification.Action stopAction=new Notification.Action.Builder(stopIcon,"停止提醒",stop).build();
+  // Use the system media template: the stop control is in its compact layout,
+  // and SystemUI/HyperOS renders it instead of a vendor-filtered custom layout.
+  Notification.MediaStyle style=new Notification.MediaStyle().setMediaSession(session.getSessionToken()).setShowActionsInCompactView(0);
+  Notification.Builder builder=new Notification.Builder(this,ReminderNotifications.CHANNEL).setSmallIcon(reminderIcon).setContentTitle(intent.getStringExtra("title")).setContentText("停止提醒 · 点按卡片或停止按钮关闭铃声和振动").setSubText("Daily Tasks · 事项提醒").setContentIntent(tapStop).setDeleteIntent(stop).setAutoCancel(false).setOngoing(true).setCategory(Notification.CATEGORY_ALARM).setVisibility(Notification.VISIBILITY_PUBLIC).setFullScreenIntent(open,true).setStyle(style).addAction(stopAction);
+  Notification publicCard=new Notification.Builder(this,ReminderNotifications.CHANNEL).setSmallIcon(reminderIcon).setContentTitle("Daily Tasks · 事项提醒").setContentText("点按停止提醒").setContentIntent(tapStop).setVisibility(Notification.VISIBILITY_PUBLIC).setStyle(new Notification.MediaStyle().setMediaSession(session.getSessionToken()).setShowActionsInCompactView(0)).addAction(stopAction).build();
+  Notification notification=builder.setPublicVersion(publicCard).build();
+  try{startForeground(200,notification);}
   catch(Exception error){ReminderNotifications.error(this,"系统未能发布提醒通知，已取消响铃。请检查应用通知权限和后台限制。");finishReminder();return START_NOT_STICKY;}
   // Posting is asynchronous in SystemUI. Wait briefly for registration before
   // playing, allowing the stop actions to work even during this short wait.

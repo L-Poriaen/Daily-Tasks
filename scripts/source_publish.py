@@ -13,6 +13,15 @@ ROOT_FILES = ['.gitignore', 'README.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md',
 SOURCE_DIRS = ['android', 'assets', 'scripts', 'tests', 'docs']
 BLOCKED_PARTS = {'signing', '.credentials', '.git', '__pycache__', 'node_modules', 'work', 'outputs'}
 BLOCKED_SUFFIXES = {'.apk', '.idsig', '.p12', '.jks', '.keystore', '.dpapi', '.pyc', '.pem'}
+# Only these retired notification files may be deleted remotely. All other
+# files absent from the local snapshot (including update.json) are preserved.
+RETIRED_FILES = {
+    'android/src/io/github/lporiaen/dailytasks/AlarmNotification.java',
+    'android/src/io/github/lporiaen/dailytasks/XiaomiFocus.java',
+    'android/res/layout/reminder_notification.xml',
+    'tests/XiaomiFocusPayloadTest.java',
+    'docs/XIAOMI_FOCUS.md',
+}
 
 def source_files(root):
     root=Path(root).resolve()
@@ -62,6 +71,11 @@ def publish_source(root,repo,request,version,build):
         blob=request('POST',f'/repos/{repo}/git/blobs',{'content':base64.b64encode(data).decode(),'encoding':'base64'})
         if blob['sha']!=sha: raise RuntimeError('Source upload mismatch: '+name)
         changes.append({'path':name,'mode':'100644','type':'blob','sha':sha})
+    local_names={name for name,_ in files}
+    retired={name for name in RETIRED_FILES if name in entries and name not in local_names}
+    for name in sorted(retired):
+        if entries[name]['type']!='blob': raise RuntimeError('Retired path is not a file: '+name)
+        changes.append({'path':name,'mode':'100644','type':'blob','sha':None})
     # Preserve every unrelated remote file, including the update channel manifest.
     if changes:
         tree=request('POST',f'/repos/{repo}/git/trees',{'base_tree':parent['tree']['sha'],'tree':changes})
@@ -70,7 +84,7 @@ def publish_source(root,repo,request,version,build):
         head=commit['sha']
     verified=request('GET',f'/repos/{repo}/git/trees/{head}?recursive=1')
     tree_map={item['path']:item['sha'] for item in verified['tree'] if item['type']=='blob'}
-    if verified.get('truncated') or any(tree_map.get(name)!=blob_sha(data) for name,data in files):
+    if verified.get('truncated') or any(tree_map.get(name)!=blob_sha(data) for name,data in files) or retired.intersection(tree_map):
         raise RuntimeError('Committed source verification failed')
     report={'repository':repo,'version':version,'versionCode':build,'branch':branch,'commit':head,
             'url':f'https://github.com/{repo}/commit/{head}','fileCount':len(files),'changedFiles':len(changes)}

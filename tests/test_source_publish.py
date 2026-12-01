@@ -50,6 +50,50 @@ class SourceTests(unittest.TestCase):
             report,_=publish_source(root,'owner/repo',request,'0.3.2',12)
             self.assertEqual(report['changedFiles'],0)
 
+    def test_only_explicit_retired_files_are_removed(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root=Path(temporary);(root/'app.js').write_bytes(b'same');sha=blob_sha(b'same')
+            retired='android/src/io/github/lporiaen/dailytasks/XiaomiFocus.java'
+            kept=[{'path':'app.js','sha':sha,'type':'blob'},
+                  {'path':'update.json','sha':'channel','type':'blob'},
+                  {'path':'docs/remote-only.md','sha':'unrelated','type':'blob'}]
+            def request(method,route,data=None):
+                if '/git/ref/' in route:return {'object':{'sha':'old-head'}}
+                if route.endswith('/git/commits/old-head'):return {'tree':{'sha':'old-tree'}}
+                if route.endswith('/git/trees/old-tree?recursive=1'):
+                    return {'tree':kept+[{'path':retired,'sha':'obsolete','type':'blob'}]}
+                if route.endswith('/git/trees'):
+                    self.assertEqual(data['tree'],[{'path':retired,'mode':'100644','type':'blob','sha':None}])
+                    self.assertEqual(data['base_tree'],'old-tree');return {'sha':'new-tree'}
+                if route.endswith('/git/commits'):return {'sha':'new-head'}
+                if method=='PATCH':self.assertFalse(data['force']);return {}
+                if route.endswith('/git/trees/new-head?recursive=1'):return {'tree':kept}
+                return {'default_branch':'main'}
+            report,_=publish_source(root,'owner/repo',request,'0.3.2',17)
+            self.assertEqual(report['changedFiles'],1)
+
+    def test_only_explicit_retired_files_are_removed(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root=Path(temporary);(root/'app.js').write_bytes(b'same');sha=blob_sha(b'same')
+            retired='android/src/io/github/lporiaen/dailytasks/XiaomiFocus.java'
+            kept=[{'path':'app.js','sha':sha,'type':'blob'},
+                  {'path':'update.json','sha':'channel','type':'blob'},
+                  {'path':'docs/remote-only.md','sha':'unrelated','type':'blob'}]
+            def request(method,route,data=None):
+                if '/git/ref/' in route:return {'object':{'sha':'old-head'}}
+                if route.endswith('/git/commits/old-head'):return {'tree':{'sha':'old-tree'}}
+                if route.endswith('/git/trees/old-tree?recursive=1'):
+                    return {'tree':kept+[{'path':retired,'sha':'obsolete','type':'blob'}]}
+                if route.endswith('/git/trees'):
+                    self.assertEqual(data['tree'],[{'path':retired,'mode':'100644','type':'blob','sha':None}])
+                    self.assertEqual(data['base_tree'],'old-tree');return {'sha':'new-tree'}
+                if route.endswith('/git/commits'):return {'sha':'new-head'}
+                if method=='PATCH':self.assertFalse(data['force']);return {}
+                if route.endswith('/git/trees/new-head?recursive=1'):return {'tree':kept}
+                return {'default_branch':'main'}
+            report,_=publish_source(root,'owner/repo',request,'0.3.2',17)
+            self.assertEqual(report['changedFiles'],1)
+
     def test_build_receipt_rejects_source_or_apk_drift(self):
         import zipfile
         with tempfile.TemporaryDirectory() as temporary:

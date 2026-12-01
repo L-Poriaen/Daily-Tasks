@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "tag_name": "v0.2.1",
+  "versionCode": 5,
+  "html_url": "https://github.com/L-Poriaen/Daily-Tasks/releases/tag/v0.2.1",
+  "body": "Daily Tasks v0.2.1\n\n建立正式 GitHub 更新渠道：\n- 应用内检查最新正式 Release，主地址失败时自动尝试两处官方备用检查地址。\n- 发布前验证安装包签名，上传 APK、SHA-256 校验文件、安装说明和源码备份。\n- 上传中断可继续；全部文件校验通过后才公开发布并更新版本清单。\n- 与旧版使用同一签名，可直接覆盖安装保留数据。\n\n同时包含 0.1.2 的页面留白、提醒主动停止、统计页和日程 / 闲散待办调整。\n\n小米 / HyperOS 请允许通知、精确提醒、自启动，并设置无限制省电。更新需要下载 APK 后由用户确认安装。\n",
+  "draft": false,
+  "prerelease": false,
+  "assets": [
+    {
+      "name": "Daily-Tasks-v0.2.1.apk",
+      "size": 18777765,
+      "browser_download_url": "https://github.com/L-Poriaen/Daily-Tasks/releases/download/v0.2.1/Daily-Tasks-v0.2.1.apk"
+    },
+    {
+      "name": "SHA256SUMS.txt",
+      "size": 90,
+      "browser_download_url": "https://github.com/L-Poriaen/Daily-Tasks/releases/download/v0.2.1/SHA256SUMS.txt"
+    },
+    {
+      "name": "default.md",
+      "size": 3608,
+      "browser_download_url": "https://github.com/L-Poriaen/Daily-Tasks/releases/download/v0.2.1/default.md"
+    },
+    {
+      "name": "Daily-Tasks-v0.2.1-source.zip",
+      "size": 18938592,
+      "browser_download_url": "https://github.com/L-Poriaen/Daily-Tasks/releases/download/v0.2.1/Daily-Tasks-v0.2.1-source.zip"
+    }
+  ]
+}

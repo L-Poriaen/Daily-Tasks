@@ -60,17 +60,29 @@ function newTask(date='') { return {id:crypto.randomUUID(),title:'',notes:'',cat
 function samples(){
   return [{...newTask(today),title:'示例',notes:'可以加备注1145141919810',category:'个人',pinned:true,subtasks:[{text:'可以添加子计划，点右边可收起',done:false},{text:'长按可置顶/失败/删除',done:false},{text:'点击可编辑',done:false},{text:'点左边的框框可完成',done:false},{text:'右上方可设置排序方式等',done:false}]}];
 }
-let db={version:1,tasks:samples(),settings:{...SOUND_DEFAULTS,categories:['生活','学习','工作'],showDone:true,layout:'list',showTimeline:false,sortMode:'early',notifications:false,workCalendar:{years:[],holidays:[],workdays:[]}},reminded:{}};
+let db={version:1,tasks:samples(),trash:[],settings:{...SOUND_DEFAULTS,categories:['生活','学习','工作'],theme:'light',showDone:true,layout:'list',showTimeline:false,sortMode:'early',notifications:false,workCalendar:{years:[],holidays:[],workdays:[]}},reminded:{}};
 try { const raw=localStorage.getItem(STORAGE); firstLaunch=raw===null; if(raw){const loaded=JSON.parse(raw); if(loaded.version!==1 || !Array.isArray(loaded.tasks) || !loaded.tasks.every(validateTask))throw new Error('invalid');db={...db,...loaded,settings:{...db.settings,...loaded.settings,updateRepository:loaded.settings?.updateRepository||SOUND_DEFAULTS.updateRepository},reminded:loaded.reminded||{}};} }
 catch { storageError='本地数据读取失败。当前显示示例内容；请先导出备份，确认后再导入有效数据。'; }
 if(db.settings.layout==='timeline'){db.settings.layout='list';db.settings.showTimeline=true;}
 db.settings.showTimeline=Boolean(db.settings.showTimeline);
 db.settings.updateRepository=DEFAULT_UPDATE_REPOSITORY;
+db.settings.theme=db.settings.theme==='dark'?'dark':'light';
+db.trash=normalizeTrash(db.trash);
+function normalizeTrash(entries){
+  const ids=new Set();
+  return (Array.isArray(entries)?entries:[]).filter(e=>e&&validateTask(e.task)&&Number.isFinite(e.deletedAt)&&!ids.has(e.task.id)&&ids.add(e.task.id)).sort((a,b)=>b.deletedAt-a.deletedAt).slice(0,10);
+}
+function applyTheme(){
+  const dark=db.settings.theme==='dark';document.documentElement.dataset.theme=dark?'dark':'light';
+  document.querySelector('meta[name="theme-color"]').content=dark?'#191d24':'#fffff0';
+  nativeAndroid?.setTheme?.(dark);
+}
+applyTheme();
 const statsState={mode:'week',anchor:today,start:today,end:today};
 const collapsedSubtasks=new Set(), expandedCalendarWeeks=new Set(), expandedAllDays=new Set(), expandedEvents=new Set();
 const state={settingsSection:'',page:'plan',selected:today,view:'month',filter:'',scope:'all',listScope:'date',search:'',searchOpen:false};
 let draft=null, timeDraft=null, pickerMonth=today, dateAnchor=null, stack=[], toastTimer, persistenceBlocked=Boolean(storageError);
-function toast(message){$('#toast').textContent=message;$('#toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),4300);}
+function toast(message){undoAction=null;$('#toast').textContent=message;$('#toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),4300);}
 function persist(){
   if(persistenceBlocked){toast('为保护原数据，已暂停保存。请在“我的”中导出并修复备份。');return false;}
   try{localStorage.setItem(STORAGE,JSON.stringify(db));scheduleNativeReminders();return true;}
@@ -79,8 +91,10 @@ function persist(){
 function nav(){return [{id:'plan',name:'事项',image:'plan'},{id:'calendar',name:'日历',image:'calendar'},{id:'profile',name:'统计',image:'stats'},{id:'settings',name:'设置',icon:'gear'}].map(n=>`<button data-action="navigate" data-page="${n.id}" class="${state.page===n.id?'active':''}">${n.image?`<img src="assets/${n.image}.png" alt="">`:icon(n.icon)}<span>${n.name}</span></button>`).join('');}
 function baseFilter(task){return (!state.filter||task.category===state.filter) && (!state.search||task.title.toLowerCase().includes(state.search.toLowerCase())||task.notes.toLowerCase().includes(state.search.toLowerCase()));}
 function visibleOn(key){return db.tasks.filter(t=>baseFilter(t)&&occurs(t,key,db.settings)&&(db.settings.showDone||!isDone(t,key)));}
-function sorting(a,b,key){return Number(Boolean(a.time))-Number(Boolean(b.time)) || Number(isDone(a,key))-Number(isDone(b,key)) || (a.time||'00:00').localeCompare(b.time||'00:00') || a.quadrant-b.quadrant;}
-function currentList(){return db.tasks.filter(t=>baseFilter(t)&&(state.listScope==='undated'?!t.dates.length:!!t.dates.length&&(state.listScope==='all'||occurs(t,state.selected,db.settings))) && (db.settings.showDone||!isDone(t,occurs(t,state.selected,db.settings)?state.selected:t.dates[0]||today))).sort((a,b)=>db.settings.layout==='list'?(db.settings.showTimeline?Number(Boolean(b.pinned))-Number(Boolean(a.pinned))||sorting(a,b,state.selected):compareListTasks(a,b,db.settings.sortMode||'priority')):sorting(a,b,state.selected));}
+function timelineEnabled(){return state.page==='plan'&&state.listScope==='date'&&db.settings.layout==='list'&&db.settings.showTimeline;}
+function completionOrder(a,b,key){return Number(isDone(a,taskRef(a,key)))-Number(isDone(b,taskRef(b,key)));}
+function sorting(a,b,key){return completionOrder(a,b,key) || Number(Boolean(a.time))-Number(Boolean(b.time)) || (a.time||'00:00').localeCompare(b.time||'00:00') || a.quadrant-b.quadrant;}
+function currentList(){return db.tasks.filter(t=>baseFilter(t)&&(state.listScope==='undated'?!t.dates.length:!!t.dates.length&&(state.listScope==='all'||occurs(t,state.selected,db.settings))) && (db.settings.showDone||!isDone(t,taskRef(t,state.selected)))).sort((a,b)=>completionOrder(a,b,state.selected)||(db.settings.layout==='list'?(timelineEnabled()?Number(Boolean(b.pinned))-Number(Boolean(a.pinned))||sorting(a,b,state.selected):compareListTasks(a,b,db.settings.sortMode||'priority')):sorting(a,b,state.selected)));}
 function taskRef(t,key){return occurs(t,key,db.settings)?key:t.dates[0]||today;}
 function card(t,key,hideAllDay=false){
   const done=isDone(t,key),failed=isFailed(t,key),completed=t.subtasks.filter((_,i)=>subtaskDone(t,key,i)).length,collapseKey=t.id+':'+key,collapsed=collapsedSubtasks.has(collapseKey);
@@ -92,7 +106,7 @@ function card(t,key,hideAllDay=false){
 }
 function cards(tasks,key,timeline=false){
   if(!tasks.length)return `<div class="empty">${icon('leaf')}这里还留着一点空白<br>点右下角的 ＋，记下一件想做的事</div>`;
-  const ordered=timeline?[...tasks.filter(t=>t.pinned),...tasks.filter(t=>!t.pinned&&!t.time),...tasks.filter(t=>!t.pinned&&t.time)]:tasks;
+  const ordered=[...tasks].sort((a,b)=>completionOrder(a,b,key)||(timeline?Number(Boolean(b.pinned))-Number(Boolean(a.pinned))||Number(Boolean(a.time))-Number(Boolean(b.time)):0));
   let shownAllDay=false;
   return `<div class="tasks ${timeline?'timeline-list':''}">${ordered.map(t=>{const d=taskRef(t,key);if(!timeline)return card(t,d);const label=t.time||(shownAllDay?'':'全天');if(!t.time)shownAllDay=true;return `<div class="task-row ${!t.time?'all-day-task':''}"><div class="time-rail" style="${qStyle(t.quadrant)}">${label}</div>${card(t,d,true)}</div>`;}).join('')}</div>`;
 }
@@ -116,7 +130,7 @@ function render(){
 }
 function renderPlan(){
   const start=weekStart(state.selected), list=currentList();
-  return `${state.listScope==='undated'?'':toolbar()+`<div class="weekdays">${['周一','周二','周三','周四','周五','周六','周日'].map(x=>`<span>${x}</span>`).join('')}</div><div class="week-strip">${Array.from({length:7},(_,i)=>dateCell(addDays(start,i))).join('')}</div>`}<div class="list-controls">${state.listScope==='undated'?'<span class="idle-description">尚未安排日期的事项</span>':`<div class="segmented"><button data-action="list-scope" data-scope="date" class="${state.listScope==='date'?'active':''}">当日</button><button data-action="list-scope" data-scope="all" class="${state.listScope==='all'?'active':''}">全部日程</button></div>`}<div class="segmented"><button data-action="layout" data-layout="list" class="${db.settings.layout==='list'?'active':''}">清单</button><button data-action="layout" data-layout="quadrants" class="${db.settings.layout==='quadrants'?'active':''}">四象限</button></div></div><p class="list-subheading">${state.listScope==='undated'?'闲散待办':state.listScope==='all'?'全部日程':`${+state.selected.slice(5,7)}月${+state.selected.slice(8)}日 · ${weekdays[parseDate(state.selected).getDay()]}`} · ${list.length} 件</p>${db.settings.layout==='quadrants'?renderPlanQuadrants(list):cards(list,state.selected,db.settings.showTimeline&&state.listScope!=='undated')}`;
+  return `${state.listScope==='undated'?'':toolbar()+`<div class="weekdays">${['周一','周二','周三','周四','周五','周六','周日'].map(x=>`<span>${x}</span>`).join('')}</div><div class="week-strip">${Array.from({length:7},(_,i)=>dateCell(addDays(start,i))).join('')}</div>`}<div class="list-controls">${state.listScope==='undated'?'<span class="idle-description">尚未安排日期的事项</span>':`<div class="segmented"><button data-action="list-scope" data-scope="date" class="${state.listScope==='date'?'active':''}">当日</button><button data-action="list-scope" data-scope="all" class="${state.listScope==='all'?'active':''}">全部日程</button></div>`}<div class="segmented"><button data-action="layout" data-layout="list" class="${db.settings.layout==='list'?'active':''}">清单</button><button data-action="layout" data-layout="quadrants" class="${db.settings.layout==='quadrants'?'active':''}">四象限</button></div></div><p class="list-subheading">${state.listScope==='undated'?'闲散待办':state.listScope==='all'?'全部日程':`${+state.selected.slice(5,7)}月${+state.selected.slice(8)}日 · ${weekdays[parseDate(state.selected).getDay()]}`} · ${list.length} 件</p>${db.settings.layout==='quadrants'?renderPlanQuadrants(list):cards(list,state.selected,timelineEnabled())}`;
 }
 function renderCalendar(){
   return `<div class="view-switch">${Object.entries(viewNames).map(([id,name])=>`<button data-action="view" data-view="${id}" class="${state.view===id?'active':''}">${icon(id)}${name}</button>`).join('')}</div>${toolbar()}<div class="note-strip">${icon('leaf')}<span>${state.view==='month'?'看看这个月，把重要的日子记下来。':'给每件事留一点时间，也给自己留一点余地。'}<br><small>日历与事项同步 · 颜色对应重要紧急四象限</small></span></div>${state.view==='month'?renderMonth():renderTimeCalendar()+renderPeriodList()}<p class="footer-note">没有具体时间的事项位于「事项 → 闲散待办」；设置日期后也会显示在日历中。</p>`;
@@ -254,20 +268,21 @@ function drawSheet(){
   if(top.type==='repeat')modalRoot.innerHTML=repeatSheet();
   if(top.type==='categories')modalRoot.innerHTML=sheet('选择分类',`<div class="menu-list">${['',...categories()].map(c=>`<button class="${state.filter===c?'active':''}" data-action="filter-select" data-category="${esc(c)}">${c?esc(c):'全部分类'}</button>`).join('')}</div>`,'',true);
   if(top.type==='sort')modalRoot.innerHTML=sheet('排序方式',`<div class="menu-list">${[['priority','按优先级'],['early','从早到晚'],['late','从晚到早']].map(([mode,label])=>`<button data-action="sort-select" data-sort="${mode}" class="${(db.settings.sortMode||'priority')===mode?'active':''}">${label}${(db.settings.sortMode||'priority')===mode?icon('check'):''}</button>`).join('')}</div>`,'',true);
-  if(top.type==='menu')modalRoot.innerHTML=sheet('事项选项',`<div class="menu-list">${state.page==='plan'&&db.settings.layout==='list'&&!db.settings.showTimeline?`<button data-action="sort-options">${icon('plan')}排序方式</button>`:''}<button data-action="toggle-timeline" aria-pressed="${db.settings.showTimeline}">${icon('clock')}清单显示时间轴 <span class="menu-switch ${db.settings.showTimeline?'on':''}">${db.settings.showTimeline?'开':'关'}</span></button><button data-action="overdue">${icon('alert')}逾期事项 <small>${db.tasks.filter(t=>isOverdue(t,today)).length}</small></button><button data-action="toggle-show-done">${icon('check')}${db.settings.showDone?'隐藏':'显示'}已完成事项</button><button data-action="navigate-sheet-settings">${icon('settings')}数据备份与设置</button></div>`,'',true);
+  if(top.type==='menu')modalRoot.innerHTML=sheet('事项选项',`<div class="menu-list">${state.page==='plan'&&db.settings.layout==='list'&&!timelineEnabled()?`<button data-action="sort-options">${icon('plan')}排序方式</button>`:''}${state.page==='plan'&&state.listScope==='date'&&db.settings.layout==='list'?`<button data-action="toggle-timeline" aria-pressed="${db.settings.showTimeline}">${icon('clock')}清单显示时间轴 <span class="menu-switch ${db.settings.showTimeline?'on':''}">${db.settings.showTimeline?'开':'关'}</span></button>`:''}<button data-action="toggle-theme" aria-pressed="${db.settings.theme==='dark'}">${icon('day')}深色模式 <span class="menu-switch ${db.settings.theme==='dark'?'on':''}">${db.settings.theme==='dark'?'开':'关'}</span></button><button data-action="trash">${icon('trash')}垃圾箱 <small>${db.trash.length}/10</small></button><button data-action="overdue">${icon('alert')}逾期事项 <small>${db.tasks.filter(t=>isOverdue(t,today)).length}</small></button><button data-action="toggle-show-done">${icon('check')}${db.settings.showDone?'隐藏':'显示'}已完成事项</button><button data-action="navigate-sheet-settings">${icon('settings')}数据备份与设置</button></div>`,'',true);
+  if(top.type==='trash')modalRoot.innerHTML=sheet('垃圾箱',`<p class="form-hint">保留最近删除的 10 条计划，较早的记录会自动移出。恢复会保留日期、重复规则、子计划和完成记录。</p><div class="trash-list">${db.trash.length?db.trash.map(e=>`<article class="trash-item"><div><h3>${esc(e.task.title)}</h3><p>${esc(dateLabel(e.task))} · ${esc(e.task.category)}</p><small>删除于 ${esc(new Date(e.deletedAt).toLocaleString())}</small></div><button class="secondary" data-action="trash-restore" data-id="${esc(e.task.id)}" aria-label="恢复：${esc(e.task.title)}">恢复</button></article>`).join(''):'<p class="empty-mini">垃圾箱是空的</p>'}</div>`,'',true);
   if(top.type==='overdue')modalRoot.innerHTML=sheet('逾期事项',cards(db.tasks.filter(t=>isOverdue(t,today)),state.selected));
-  if(top.type==='delete')modalRoot.innerHTML=sheet('删除这件事？',`<p class="form-hint">将删除“${esc(draft.title)}”及其全部日期和重复记录。删除后可在提示消失前撤销。</p><div class="form-actions"><button class="secondary" data-action="sheet-close">保留</button><button class="primary danger" data-action="confirm-delete">删除全部记录</button></div>`,'',true);
+  if(top.type==='delete')modalRoot.innerHTML=sheet('删除这件事？',`<p class="form-hint">将删除“${esc(draft.title)}”及其全部日期和重复记录。删除后会放入垃圾箱，可恢复最近删除的 10 条计划。</p><div class="form-actions"><button class="secondary" data-action="sheet-close">保留</button><button class="primary danger" data-action="confirm-delete">删除全部记录</button></div>`,'',true);
   if(top.type==='jump')modalRoot.innerHTML=sheet('跳转到日期',`<input type="date" class="month-jump" id="jump-input" value="${state.selected}"><div class="form-actions"><button class="secondary" data-action="sheet-close">取消</button><button class="primary" data-action="jump-confirm">前往</button></div>`,'',true);
   if(top.type==='import-confirm')modalRoot.innerHTML=sheet('导入备份',`<p class="form-hint">备份中有 ${top.data.tasks.length} 件事项。合并会保留当前事项，相同标识的事项保留当前版本；替换会用备份完整覆盖当前数据。</p><div class="form-actions"><button class="secondary" data-action="import-merge" ${persistenceBlocked?'disabled':''}>合并导入</button><button class="primary" data-action="import-replace">完整替换</button></div>`,'',true);
   if(top.type==='calendar-help')modalRoot.innerHTML=sheet('导入法定工作日日历',`<p class="form-hint">文件使用 JSON 格式。years 是有完整节假日资料的年份，holidays 填需要休息的平日，workdays 填需要上班的周末。请核对这些数据与当年官方安排一致。</p><pre class="notice">${esc(JSON.stringify({years:[2026],holidays:['2026-01-01'],workdays:['2026-01-04']},null,2))}</pre><p class="form-hint">上面仅展示格式，不是完整年度日历。</p><button class="primary" data-action="choose-work-calendar">选择日历文件</button>`);
 }
 function editorSheet(){
   const existing=db.tasks.some(t=>t.id===draft.id);
-  return sheet(existing?'编辑计划':'我计划做…',`<input id="task-title" class="title-input" placeholder="我计划做…" maxlength="200" value="${esc(draft.title)}" aria-label="事项标题"><textarea id="task-notes" class="notes-input" placeholder="添加备注信息" maxlength="10000" aria-label="备注">${esc(draft.notes)}</textarea><div class="subtask-composer"><textarea id="task-subtasks" class="subtasks-input" placeholder="添加子计划" aria-label="子计划">${esc(pendingSubtask)}</textarea><button class="secondary" data-action="add-subtask">添加</button></div>${draft.subtasks.length?`<div class="checklist editor-subtasks">${draft.subtasks.map((s,i)=>`<div class="editor-subtask"><input type="checkbox" data-subtask="${i}" aria-label="完成子计划 ${i+1}" ${s.done?'checked':''}><textarea class="subtask-text" data-subtask-text="${i}" aria-label="子计划 ${i+1}">${esc(s.text)}</textarea><button class="icon-btn danger" data-action="remove-subtask" data-index="${i}" aria-label="删除子计划 ${i+1}">${icon('close')}</button></div>`).join('')}</div>`:''}<div class="form-row"><span>${icon('calendar')}日期与时间</span><button class="value" data-action="open-date">${esc(dateLabel(draft))}${draft.time?' '+timeLabel(draft):''}${icon('right')}</button></div><div class="form-row"><span>${icon('quadrant')}重要紧急</span><button class="value" data-action="open-priority"><i style="background:${q(draft.quadrant).color};width:9px;height:9px;border-radius:50%"></i>${q(draft.quadrant).name}${icon('right')}</button></div><div class="form-row"><span>${icon('plan')}分类</span><button class="value" data-action="open-category" aria-label="选择事项分类">${esc(draft.category)}${icon('right')}</button></div><div class="form-row"><span>${icon('repeat')}重复</span><button class="value" data-action="open-date">${repeatLabel(draft)}${icon('right')}</button></div><div class="form-row"><span>${icon('bell')}提醒</span><button class="value" data-action="open-date">${reminderLabel(draft)}${icon('right')}</button></div><div class="form-hint">不设日期也可以保存。添加日期后，同步出现在日历和时间视图里。</div><div class="form-actions">${existing?`<button class="icon-btn danger" data-action="delete" aria-label="删除事项">${icon('trash')}</button>`:'<span></span>'}<button class="primary" data-action="save-task">保存计划 ${icon('send')}</button></div>`);
+  return sheet(existing?'编辑计划':'我计划做…',`<input id="task-title" class="title-input" placeholder="我计划做…" maxlength="200" value="${esc(draft.title)}" aria-label="事项标题"><textarea id="task-notes" class="notes-input" placeholder="添加备注信息" maxlength="10000" aria-label="备注">${esc(draft.notes)}</textarea><div class="subtask-composer"><textarea id="task-subtasks" class="subtasks-input" placeholder="添加子计划" aria-label="子计划">${esc(pendingSubtask)}</textarea><button class="secondary" data-action="add-subtask">添加</button></div>${draft.subtasks.length?`<div class="checklist editor-subtasks">${draft.subtasks.map((s,i)=>`<div class="editor-subtask"><input type="checkbox" data-subtask="${i}" aria-label="完成子计划 ${i+1}" ${s.done?'checked':''}><textarea class="subtask-text" data-subtask-text="${i}" aria-label="子计划 ${i+1}">${esc(s.text)}</textarea><button class="icon-btn danger" data-action="remove-subtask" data-index="${i}" aria-label="删除子计划 ${i+1}">${icon('close')}</button></div>`).join('')}</div>`:''}<div class="form-row"><span>${icon('calendar')}日期与时间</span><button class="value" data-action="open-date">${esc(dateLabel(draft))}${draft.time?' '+timeLabel(draft):''}${icon('right')}</button></div><div class="form-row"><span>${icon('quadrant')}重要紧急</span><button class="value" data-action="open-priority"><i style="background:${q(draft.quadrant).color};width:9px;height:9px;border-radius:50%"></i>${q(draft.quadrant).name}${icon('right')}</button></div><div class="form-row"><span>${icon('plan')}分类</span><div class="category-field"><select id="task-category" aria-label="选择事项分类">${categories().map(c=>`<option value="${esc(c)}" ${draft.category===c?'selected':''}>${esc(c)}</option>`).join('')}</select><button class="icon-btn" data-action="open-category" aria-label="管理分类标签">${icon('plus')}</button></div></div><div class="form-row"><span>${icon('repeat')}重复</span><button class="value" data-action="open-date">${repeatLabel(draft)}${icon('right')}</button></div><div class="form-row"><span>${icon('bell')}提醒</span><button class="value" data-action="open-date">${reminderLabel(draft)}${icon('right')}</button></div><div class="form-hint">不设日期也可以保存。添加日期后，同步出现在日历和时间视图里。</div><div class="form-actions">${existing?`<button class="icon-btn danger" data-action="delete" aria-label="删除事项">${icon('trash')}</button>`:'<span></span>'}<button class="primary" data-action="save-task">保存计划 ${icon('send')}</button></div>`);
 }
 function syncEditor(){
   if(!$('#task-title'))return;
-  draft.title=$('#task-title').value;draft.notes=$('#task-notes').value;
+  draft.title=$('#task-title').value;draft.notes=$('#task-notes').value;draft.category=$('#task-category').value;
   pendingSubtask=$('#task-subtasks').value;
   document.querySelectorAll('[data-subtask-text]').forEach(el=>{draft.subtasks[+el.dataset.subtaskText].text=el.value;});
 }
@@ -313,7 +328,22 @@ function saveTask(){
   persist();if(draft.reminder!==null)nativeAndroid?.prepareReminderNotifications?.();closeAll();render();toast(existing>=0?'计划已更新，各视图同步生效。':'已记下这件事。');
 }
 
-let deleted=null;
+let undoAction=null;
+function deleteTask(task){
+  if(!db.tasks.some(t=>t.id===task.id))return;
+  db.trash=normalizeTrash([{task:clone(task),deletedAt:Date.now()},...db.trash.filter(e=>e.task.id!==task.id)]);
+  db.tasks=db.tasks.filter(t=>t.id!==task.id);persist();closeAll();render();
+  toast('已移入垃圾箱，点此撤销。');undoAction={type:'delete',id:task.id};
+}
+function restoreTask(id){
+  const entry=db.trash.find(e=>e.task.id===id);if(!entry)return false;
+  if(db.tasks.some(t=>t.id===id)){toast('存在相同标识的计划，请先检查现有计划。');return false;}
+  db.tasks.push(clone(entry.task));db.trash=db.trash.filter(e=>e.task.id!==id);persist();render();return true;
+}
+function undoFailure(id,date){
+  const t=db.tasks.find(t=>t.id===id);if(!t||!isFailed(t,date))return;
+  toggleFailed(t,date);persist();render();toast('已撤销失败，计划恢复为未完成。');
+}
 const actions={
   'stats-mode':b=>{statsState.mode=b.dataset.mode;render();},
   'stats-previous':()=>moveStats(-1),
@@ -323,7 +353,7 @@ const actions={
   'show-undated':()=>{state.listScope='undated';render();},
   'list-scope':b=>{state.listScope=b.dataset.scope;render();},
   'layout':b=>{db.settings.layout=b.dataset.layout;persist();render();},
-  'toggle-timeline':()=>{db.settings.showTimeline=!db.settings.showTimeline;persist();closeAll();render();},
+  'toggle-timeline':()=>{if(state.listScope!=='date')return;db.settings.showTimeline=!db.settings.showTimeline;persist();closeAll();render();},
   'collapse-subtasks':b=>{const key=b.dataset.id+':'+b.dataset.date;if(collapsedSubtasks.has(key))collapsedSubtasks.delete(key);else collapsedSubtasks.add(key);render();},
   'toggle-subtask':b=>{const t=db.tasks.find(t=>t.id===b.dataset.id);if(t){toggleSubtask(t,b.dataset.date,+b.dataset.index);persist();render();}},
   'expand-week':b=>{const key=b.dataset.week;if(expandedCalendarWeeks.has(key))expandedCalendarWeeks.delete(key);else expandedCalendarWeeks.add(key);render();},
@@ -342,6 +372,9 @@ const actions={
   'categories':()=>pushSheet('categories'),
   'filter-select':b=>{state.filter=b.dataset.category;closeSheet();render();},
   'menu':()=>pushSheet('menu'),
+  'toggle-theme':()=>{db.settings.theme=db.settings.theme==='dark'?'light':'dark';applyTheme();persist();drawSheet();},
+  'trash':()=>{stack=[];pushSheet('trash');},
+  'trash-restore':b=>{if(restoreTask(b.dataset.id)){drawSheet();toast('已恢复计划。');}},
   'overdue':()=>{stack=[];pushSheet('overdue');},
   'toggle-show-done':()=>{db.settings.showDone=!db.settings.showDone;persist();closeAll();render();},
   'open-settings':()=>{state.page='settings';state.settingsSection='';render();},
@@ -356,7 +389,7 @@ const actions={
   'older-versions':()=>showHistoricalVersions(),
   'close-history':()=>{historyState.visible=false;render();},
   'sort-options':()=>pushSheet('sort'),
-  'sort-select':b=>{if(state.page!=='plan'||db.settings.layout!=='list'||db.settings.showTimeline)return;db.settings.sortMode=b.dataset.sort;persist();closeAll();render();},
+  'sort-select':b=>{if(state.page!=='plan'||db.settings.layout!=='list'||timelineEnabled())return;db.settings.sortMode=b.dataset.sort;persist();closeAll();render();},
   'navigate-sheet-settings':()=>{state.page='settings';state.settingsSection='';closeAll();render();},
   'sheet-close':()=>{if(stack.length===1){closeAll();}else closeSheet();},
   'overlay-close':b=>{},
@@ -406,7 +439,7 @@ const actions={
   'repeat-apply':()=>{syncCustom();if(!Number.isInteger(timeDraft.interval)||timeDraft.interval<1||timeDraft.interval>365){toast('间隔需为 1–365 之间的整数。');return;}if(timeDraft.repeatUnit==='week'&&!timeDraft.weekdays.length){toast('请至少选择一周中的一天。');return;}closeSheet();},
   'save-task':()=>saveTask(),
   'delete':()=>{syncEditor();pushSheet('delete');},
-  'confirm-delete':()=>{deleted=clone(draft);db.tasks=db.tasks.filter(t=>t.id!==draft.id);persist();closeAll();render();toast('已删除。点击此提示可撤销。');$('#toast').style.pointerEvents='auto';},
+  'confirm-delete':()=>deleteTask(draft),
   'jump-date':()=>pushSheet('jump'),
   'jump-confirm':()=>{const key=$('#jump-input').value;if(validDate(key)){state.selected=key;closeSheet();render();}else toast('请选择有效日期。');},
   'export':()=>exportBackup(),
@@ -449,7 +482,7 @@ document.addEventListener('change',async e=>{
   if(el.id==='backup-input'&&el.files[0])await readBackup(el.files[0]);
   if(el.id==='work-calendar-input'&&el.files[0])await readWorkCalendar(el.files[0]);
 });
-$('#toast').addEventListener('click',()=>{if(deleted&&$('#toast').classList.contains('show')){db.tasks.push(deleted);deleted=null;persist();render();$('#toast').style.pointerEvents='none';toast('已恢复事项。');}});
+$('#toast').addEventListener('click',()=>{if(!undoAction||!$('#toast').classList.contains('show'))return;const action=undoAction;undoAction=null;if(action.type==='delete'){if(restoreTask(action.id))toast('已恢复计划。');}else undoFailure(action.id,action.date);});
 function download(name,text){if(nativeAndroid){nativeAndroid.saveBackup(name,text);return;}const blob=new Blob([text],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
 function exportBackup(){download(`Daily Tasks-备份-${dateKey()}.json`,JSON.stringify({...db,exportedAt:new Date().toISOString()},null,2));toast('备份已导出。');}
 async function readBackup(file){
@@ -458,7 +491,8 @@ async function readBackup(file){
 }
 function applyImport(replace){
   const data=stack.at(-1).data;if(!data)return;
-  if(replace){download(`Daily Tasks-导入前备份-${Date.now()}.json`,JSON.stringify(db,null,2));db.tasks=data.tasks;db.reminded={};
+  if(replace){download(`Daily Tasks-导入前备份-${Date.now()}.json`,JSON.stringify(db,null,2));db.tasks=data.tasks;db.trash=normalizeTrash(data.trash);db.reminded={};
+    if(['light','dark'].includes(data.settings?.theme))db.settings.theme=data.settings.theme;
     for(const key of ['remindersEnabled','soundEnabled','vibration'])if(typeof data.settings?.[key]==='boolean')db.settings[key]=data.settings[key];
     if(Number.isInteger(data.settings?.volume)&&data.settings.volume>=0&&data.settings.volume<=100)db.settings.volume=data.settings.volume;
     db.settings.updateRepository=DEFAULT_UPDATE_REPOSITORY;
@@ -470,7 +504,7 @@ function applyImport(replace){
     if(calendar&&Array.isArray(calendar.years)&&calendar.years.every(y=>Number.isInteger(y)&&y>=1900&&y<=2200)&&Array.isArray(calendar.holidays)&&Array.isArray(calendar.workdays)&&[...calendar.holidays,...calendar.workdays].every(k=>validDate(k)&&calendar.years.includes(parseDate(k).getFullYear()))&&!calendar.holidays.some(k=>calendar.workdays.includes(k)))db.settings.workCalendar=calendar;
   }
   else{const ids=new Set(db.tasks.map(t=>t.id));db.tasks.push(...data.tasks.filter(t=>!ids.has(t.id)));if(Array.isArray(data.settings?.categories))db.settings.categories=[...new Set([...categories(),...data.settings.categories.filter(c=>typeof c==='string'&&c.trim()&&c.length<=40)])];}
-  persistenceBlocked=false;storageError='';persist();closeAll();render();toast('导入完成。');
+  persistenceBlocked=false;storageError='';applyTheme();persist();closeAll();render();toast('导入完成。');
 }
 async function readWorkCalendar(file){
   try{if(file.size>1024*1024)throw Error('文件过大');const c=JSON.parse(await file.text());if(!Array.isArray(c.years)||!c.years.length||c.years.some(y=>!Number.isInteger(y)||y<1900||y>2200)||!Array.isArray(c.holidays)||!Array.isArray(c.workdays)||![...c.holidays,...c.workdays].every(k=>validDate(k)&&c.years.includes(parseDate(k).getFullYear()))||c.holidays.some(k=>c.workdays.includes(k)))throw Error('日历格式不正确');db.settings.workCalendar=c;persist();render();toast('已导入年度工作日日历。');}catch(e){toast('无法导入：'+e.message);}
@@ -542,17 +576,18 @@ function closeTaskActions(){document.getElementById('task-actions')?.remove();do
 function openTaskActions(task,x,y){
   closeTaskActions();const t=db.tasks.find(t=>t.id===task.id);if(!t)return;gestureTask=task;
   const menu=document.createElement('div');menu.id='task-actions';menu.className='task-action-overlay';menu.setAttribute('role','dialog');menu.setAttribute('aria-modal','true');menu.setAttribute('aria-label','事项长按操作');
-  const canPin=state.page==='plan'&&db.settings.layout==='list',menuWidth=canPin?294:198;
-  const top=Math.max(35,Math.min(innerHeight-210,y-45)),left=Math.max(12,Math.min(innerWidth-menuWidth-12,x-55));
-  menu.innerHTML=`<button class="task-action-backdrop" data-action="dismiss-task-actions" aria-label="取消事项操作"></button><div class="task-drag-options ${canPin?'has-pin':''}" style="top:${top}px;left:${left}px">${canPin?`<button data-drag-choice="pin" data-action="gesture-pin" aria-label="${t.pinned?'取消置顶':'置顶'}"><span class="gesture-pin">${icon('star')}</span><strong>${t.pinned?'取消置顶':'置顶'}</strong></button>`:''}<button data-drag-choice="fail" data-action="gesture-fail" aria-label="${isFailed(t,task.date)?'取消失败':'标记失败'}"><span class="gesture-circle">${icon('close')}</span><strong>${isFailed(t,task.date)?'取消失败':'失败'}</strong></button><button data-drag-choice="delete" data-action="gesture-delete" aria-label="删除事项"><span class="gesture-bin">${icon('trash')}</span><strong>删除</strong></button><p>拖动到操作后松手，或点按选择</p></div>`;
+  const canPin=state.page==='plan'&&db.settings.layout==='list',menuWidth=canPin?280:198;
+  const gap=36,height=150;
+  const top=y>=height+gap+12?y-height-gap:Math.min(innerHeight-height-12,y+gap),left=Math.max(12,Math.min(innerWidth-menuWidth-12,x-menuWidth/2));
+  menu.innerHTML=`<button class="task-action-backdrop" data-action="dismiss-task-actions" aria-label="取消事项操作"></button><div class="task-drag-options ${canPin?'has-pin':''}" style="top:${top}px;left:${left}px">${canPin?`<button data-drag-choice="pin" data-action="gesture-pin" aria-label="${t.pinned?'取消置顶':'置顶'}"><span class="gesture-pin">${icon('star')}</span><strong>${t.pinned?'取消置顶':'置顶'}</strong></button>`:''}<button data-drag-choice="fail" data-action="gesture-fail" aria-label="${isFailed(t,task.date)?'撤销失败':'标记失败'}"><span class="gesture-circle">${icon('close')}</span><strong>${isFailed(t,task.date)?'撤销失败':'失败'}</strong></button><button data-drag-choice="delete" data-action="gesture-delete" aria-label="删除事项"><span class="gesture-bin">${icon('trash')}</span><strong>删除</strong></button><p>拖动到操作后松手，或点按选择</p></div>`;
   document.body.append(menu);document.body.classList.add('task-dragging');
   if(nativeAndroid?.hapticFeedback)nativeAndroid.hapticFeedback();else navigator.vibrate?.(35);
 }
 function chooseTaskAction(task,choice){
   const t=db.tasks.find(t=>t.id===task.id);if(!t)return;
   if(choice==='pin'&&state.page==='plan'&&db.settings.layout==='list'){t.pinned=!t.pinned;persist();render();toast(t.pinned?'已置顶。':'已取消置顶。');}
-  if(choice==='fail'){toggleFailed(t,task.date);persist();render();toast(isFailed(t,task.date)?'已标记失败，本次不再提醒。':'已取消失败标记。');}
-  if(choice==='delete'){deleted=clone(t);db.tasks=db.tasks.filter(t=>t.id!==task.id);persist();render();toast('已删除事项，点此提示可撤销。');$('#toast').style.pointerEvents='auto';}
+  if(choice==='fail'){toggleFailed(t,task.date);persist();render();toast(isFailed(t,task.date)?'已标记失败，点此撤销。':'已撤销失败标记。');if(isFailed(t,task.date))undoAction={type:'failure',id:t.id,date:task.date};}
+  if(choice==='delete')deleteTask(t);
 }
 actions['dismiss-task-actions']=closeTaskActions;
 actions['gesture-pin']=()=>{const task=gestureTask;closeTaskActions();if(task)chooseTaskAction(task,'pin');};

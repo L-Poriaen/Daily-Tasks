@@ -18,6 +18,7 @@ import org.json.*;
 public class MainActivity extends Activity {
     static final String ORIGIN="https://appassets.androidplatform.net";
     WebView web;
+    android.widget.FrameLayout content;
     ApkUpdater updater;
     ValueCallback<Uri[]> fileCallback;
     byte[] exportBytes;
@@ -63,7 +64,7 @@ public class MainActivity extends Activity {
         getWindow().setNavigationBarColor(0xfffff1ba);
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         web=new WebView(this);web.setBackgroundColor(0xfffffff0);
-        android.widget.FrameLayout content=new android.widget.FrameLayout(this);content.setBackgroundColor(0xfffffff0);
+        content=new android.widget.FrameLayout(this);content.setBackgroundColor(0xfffffff0);
         content.addView(web,new android.widget.FrameLayout.LayoutParams(-1,-1));setContentView(content);
         if(Build.VERSION.SDK_INT>=30){
             getWindow().setDecorFitsSystemWindows(false);
@@ -102,8 +103,21 @@ public class MainActivity extends Activity {
                 catch(Exception e){fileCallback=null;return false;}
             }
         });
+        applyTheme(getSharedPreferences("native",MODE_PRIVATE).getBoolean("darkTheme",false));
         web.loadUrl(ORIGIN+"/assets/index.html");
         ReminderNotifications.ensureChannel(this);AlarmScheduler.schedule(this);
+    }
+    void applyTheme(boolean dark){
+        int paper=dark?0xff191d24:0xfffffff0;
+        getWindow().setStatusBarColor(paper);
+        getWindow().setNavigationBarColor(dark?0xff242a34:0xfffff1ba);
+        getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(paper));
+        getWindow().getDecorView().setBackgroundColor(paper);
+        int flags=getWindow().getDecorView().getSystemUiVisibility();
+        int light=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        getWindow().getDecorView().setSystemUiVisibility(dark?flags&~light:flags|light);
+        if(web!=null)web.setBackgroundColor(paper);
+        if(content!=null)content.setBackgroundColor(paper);
     }
     void openExternal(Uri uri){if(ApkUpdater.isApk(uri)){updater.start(uri.toString(),0,"");return;}try{startActivity(new Intent(Intent.ACTION_VIEW,uri));}catch(Exception e){message("没有可用的浏览器，请安装浏览器后重试。");}}
     @Override protected void onResume(){super.onResume();if(updater!=null)updater.resume();AlarmScheduler.schedule(this);if(web!=null)web.evaluateJavascript("window.dailyTasksRefreshReminderStatus && window.dailyTasksRefreshReminderStatus()",null);}
@@ -123,7 +137,8 @@ public class MainActivity extends Activity {
     class Bridge {
         @JavascriptInterface public void openHistoricalApk(String address){try{Uri uri=Uri.parse(address);if(ApkUpdater.isApk(uri)&&"github.com".equals(uri.getHost())&&uri.getPath().startsWith("/L-Poriaen/Daily-Tasks/releases/download/"))runOnUiThread(()->{try{startActivity(new Intent(Intent.ACTION_VIEW,uri));}catch(Exception error){message("请安装浏览器后再下载旧版。");}});}catch(Exception ignored){}}
         @JavascriptInterface public void downloadUpdate(String url,long size,String digest){runOnUiThread(()->updater.start(url,size,digest));}
-        @JavascriptInterface public int versionCode(){return 21;}
+        @JavascriptInterface public int versionCode(){return 23;}
+        @JavascriptInterface public void setTheme(boolean dark){runOnUiThread(()->{getSharedPreferences("native",MODE_PRIVATE).edit().putBoolean("darkTheme",dark).apply();applyTheme(dark);});}
         @JavascriptInterface public void chooseAlarmRingtone(){runOnUiThread(()->MainActivity.this.chooseAlarmRingtone());}
         @JavascriptInterface public String ringtoneInfo(){return RingtoneStore.info(MainActivity.this);}
         @JavascriptInterface public void previewRingtone(int volume){runOnUiThread(()->{

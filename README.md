@@ -4,7 +4,7 @@ Daily Tasks 是面向 Android 的个人日程与待办管理应用。事项和�
 
 [下载最新 APK](https://github.com/L-Poriaen/Daily-Tasks/releases/latest) · [构建说明](docs/BUILD.md) · [发布流程](docs/RELEASING.md) · [MIT 许可证](LICENSE)
 
-当前源码版本：**1.0.0**。Android 8.0 及以上，针对小米 / HyperOS 提供后台提醒设置入口。
+当前源码版本：**1.0.1**。Android 8.0 及以上，针对小米 / HyperOS 提供后台提醒设置入口。
 
 ## 功能
 
@@ -54,5 +54,3 @@ docs/                        构建和维护说明
 原创代码及文档使用 **MIT**，版权所有者为 L-Poriaen。第三方代码和素材保留各自权利及许可，详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。原型阶段参考 APK / 截图中的字体和图标，以及用户提供音频的授权尚未确认，**不纳入 MIT 授权**；发布衍生版本前应取得授权或换用可再分发素材。
 
 欢迎通过 Issues 报告问题，说明应用版本、手机型号、系统版本、复现步骤；分享截图或备份前请去除个人事项与敏感信息。
-
-By ChatGPT 6-Astra

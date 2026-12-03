@@ -1,37 +1,37 @@
 {
   "schemaVersion": 1,
-  "tag_name": "v1.0.0",
-  "versionCode": 21,
-  "sourceCommit": "8f6e35eda3f0cd420e384ff28168253a048205a9",
-  "sourceUrl": "https://github.com/L-Poriaen/Daily-Tasks/commit/8f6e35eda3f0cd420e384ff28168253a048205a9",
-  "html_url": "https://github.com/L-Poriaen/Daily-Tasks/releases/tag/v1.0.0",
-  "body": "Daily Tasks v1.0.0 正式版\n\n基于 v0.4.1 发布首个正式版，更新首次使用时的示例说明。\n\n首次使用仅提供一个置顶事项「示例」，分类为「个人」，日期为首次打开当天，全天、不提醒、不重复。\n备注：可以加备注1145141919810\n子计划：\n1. 可以添加子计划，点右边可收起\n2. 长按可置顶/失败/删除\n3. 点击可编辑\n4. 点左边的框框可完成\n5. 右上方可设置排序方式等\n\n默认使用清单模式，关闭时间轴，从早到晚排序，显示已完成事项。日程、日历、四象限、统计、备份、系统媒体卡片后台提醒及所有较新版本 APK 更新列表沿用 v0.4.1。\n\n内部版本 21，使用原正式签名，可直接覆盖安装保留原有事项和设置。上述初始示例仅用于首次使用，不覆盖旧用户数据。对应源码同步提交到开源仓库。\n\n返回旧版仅列出 v1.0.0 及以后、低于当前安装版本的正式版 APK，不再列出 0.x 测试版。\n\n<!-- daily-tasks-build:21 -->\n\nSource: https://github.com/L-Poriaen/Daily-Tasks/commit/8f6e35eda3f0cd420e384ff28168253a048205a9\n",
+  "tag_name": "v1.0.1",
+  "versionCode": 23,
+  "sourceCommit": "14e52300a68befa701cdb5eb189c081d50b58242",
+  "sourceUrl": "https://github.com/L-Poriaen/Daily-Tasks/commit/14e52300a68befa701cdb5eb189c081d50b58242",
+  "html_url": "https://github.com/L-Poriaen/Daily-Tasks/releases/tag/v1.0.1",
+  "body": "Daily Tasks v1.0.1\n\n新增深色模式和最近删除记录，调整分类选择、长按操作及清单排序。\n\n- 右上角“…”新增深色模式开关，记住主题选择，并同步 Android 系统栏与启动背景。浅色模式沿用原有外观。\n- 调整预置分类的选择方式：编辑计划时使用系统下拉框选择生活、学习、工作或自建分类；旁边“＋”可管理标签。\n- 长按操作浮窗避开按压点。原地松手或轻微抖动不会执行操作，可主动滑向操作后松手，也可松手后点选。\n- 失败计划可通过长按菜单中的“撤销失败”恢复，不增加卡片按钮；标记后的短暂提示也支持撤销。\n- 右上角“…”新增垃圾箱，保留最近删除的 10 条计划。恢复时保留日期、重复规则、子计划及完成记录，超出容量后移出最旧记录。\n- “全部日程”取消时间轴，使用普通清单；当日清单继续支持时间轴。\n- 已完成计划自动归到未完成计划后面，完成状态优先于置顶、时间和优先级；四象限在各自象限内排序。日历时间格仍按实际时间定位。\n\n内部构建号 23，沿用官方签名，可直接覆盖安装保留数据，请勿先卸载。建议升级前导出备份。\n\n已通过 39 项 JavaScript 测试、9 项 Python 测试、Java 提醒时长与 APK 下载传输回归检查，以及手机尺寸网页交互检查。已在 Android 16 真机通过 USB 覆盖安装并启动；不同手机的后台、锁屏和权限行为仍受系统设置影响。\n\n本次同步发布可编辑源码、源码 ZIP、APK 与校验文件。客户端“设置 → 检查更新”仅展示 APK 下载。\n\n<!-- daily-tasks-build:23 -->\n\nSource: https://github.com/L-Poriaen/Daily-Tasks/commit/14e52300a68befa701cdb5eb189c081d50b58242\n",
   "draft": false,
   "prerelease": false,
   "assets": [
     {
-      "name": "Daily-Tasks-v1.0.0.apk",
+      "name": "Daily-Tasks-v1.0.1.apk",
       "size": 18839415,
-      "digest": "sha256:6a3bc1191c1fa53f11e0156fc9222618862a0a7713b4779b86ab122c4f2c3e3a",
-      "browser_download_url": "https://github.com/L-Poriaen/Daily-Tasks/releases/download/v1.0.0/Daily-Tasks-v1.0.0.apk"
+      "digest": "sha256:fcc5fecf7eef451b7934f49cab5773657e879a2aee2ba9bfc77ce541cb004ced",
+      "browser_download_url": "https://github.com/L-Poriaen/Daily-Tasks/releases/download/v1.0.1/Daily-Tasks-v1.0.1.apk"
     },
     {
       "name": "SHA256SUMS.txt",
       "size": 90,
-      "digest": "sha256:c73f76162d403d6c76991c3a917ef1450701d5d8f56d088ea59a819518f4d6bd",
-      "browser_download_url": "https://github.com/L-Poriaen/Daily-Tasks/releases/download/v1.0.0/SHA256SUMS.txt"
+      "digest": "sha256:4fdb50231f25ec32c59305bad750cf7ceb05736a93c05750dd7fb548887178d8",
+      "browser_download_url": "https://github.com/L-Poriaen/Daily-Tasks/releases/download/v1.0.1/SHA256SUMS.txt"
     },
     {
       "name": "default.md",
-      "size": 1860,
-      "digest": "sha256:48a77c6e642e8b669d4da3b08696903cc623eb1233e11268e19825539ed9a6dc",
-      "browser_download_url": "https://github.com/L-Poriaen/Daily-Tasks/releases/download/v1.0.0/default.md"
+      "size": 2356,
+      "digest": "sha256:25e4c47e3db854476a5a9ddce41823e9ac1bd6c8cb8de56c3d0fe0511ffbe818",
+      "browser_download_url": "https://github.com/L-Poriaen/Daily-Tasks/releases/download/v1.0.1/default.md"
     },
     {
-      "name": "Daily-Tasks-v1.0.0-source.zip",
-      "size": 18984134,
-      "digest": "sha256:b3bf3ac62b91af8d50c7842a5b0d3ffaf9e1003e48f23d3362b192ba8192b7aa",
-      "browser_download_url": "https://github.com/L-Poriaen/Daily-Tasks/releases/download/v1.0.0/Daily-Tasks-v1.0.0-source.zip"
+      "name": "Daily-Tasks-v1.0.1-source.zip",
+      "size": 18989012,
+      "digest": "sha256:a8a80594e400fa6eeea2090a57c15e2c3ad0f50f5c04bdcb56bea6191348794f",
+      "browser_download_url": "https://github.com/L-Poriaen/Daily-Tasks/releases/download/v1.0.1/Daily-Tasks-v1.0.1-source.zip"
     }
   ]
 }

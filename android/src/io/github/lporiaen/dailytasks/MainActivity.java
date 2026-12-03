@@ -24,8 +24,9 @@ public class MainActivity extends Activity {
     byte[] exportBytes;
     static final int PICK=41, EXPORT=42, ALARM_RINGTONE=43, ALARM_FILE=44;
     MediaPlayer ringtonePreview;
+    RingtoneVolume previewVolume;
     Handler previewHandler=new Handler(Looper.getMainLooper());
-    void stopPreview(){previewHandler.removeCallbacksAndMessages(null);if(ringtonePreview!=null){ringtonePreview.release();ringtonePreview=null;}}
+    void stopPreview(){previewHandler.removeCallbacksAndMessages(null);if(previewVolume!=null){previewVolume.release();previewVolume=null;}if(ringtonePreview!=null){ringtonePreview.release();ringtonePreview=null;}}
     void chooseAlarmRingtone(){
         stopPreview();
         String previous=getSharedPreferences("native",MODE_PRIVATE).getString("ringtoneUri","");
@@ -119,6 +120,7 @@ public class MainActivity extends Activity {
         if(web!=null)web.setBackgroundColor(paper);
         if(content!=null)content.setBackgroundColor(paper);
     }
+    int reminderVolume(){try{return RingtoneVolume.clamp(new JSONObject(getSharedPreferences("native",MODE_PRIVATE).getString("schedule","{}")).optInt("volume",70));}catch(Exception ignored){return 70;}}
     void openExternal(Uri uri){if(ApkUpdater.isApk(uri)){updater.start(uri.toString(),0,"");return;}try{startActivity(new Intent(Intent.ACTION_VIEW,uri));}catch(Exception e){message("没有可用的浏览器，请安装浏览器后重试。");}}
     @Override protected void onResume(){super.onResume();if(updater!=null)updater.resume();AlarmScheduler.schedule(this);if(web!=null)web.evaluateJavascript("window.dailyTasksRefreshReminderStatus && window.dailyTasksRefreshReminderStatus()",null);}
     void message(String text){runOnUiThread(()->android.widget.Toast.makeText(this,text,android.widget.Toast.LENGTH_LONG).show());}
@@ -137,15 +139,15 @@ public class MainActivity extends Activity {
     class Bridge {
         @JavascriptInterface public void openHistoricalApk(String address){try{Uri uri=Uri.parse(address);if(ApkUpdater.isApk(uri)&&"github.com".equals(uri.getHost())&&uri.getPath().startsWith("/L-Poriaen/Daily-Tasks/releases/download/"))runOnUiThread(()->{try{startActivity(new Intent(Intent.ACTION_VIEW,uri));}catch(Exception error){message("请安装浏览器后再下载旧版。");}});}catch(Exception ignored){}}
         @JavascriptInterface public void downloadUpdate(String url,long size,String digest){runOnUiThread(()->updater.start(url,size,digest));}
-        @JavascriptInterface public int versionCode(){return 23;}
+        @JavascriptInterface public int versionCode(){return 25;}
         @JavascriptInterface public void setTheme(boolean dark){runOnUiThread(()->{getSharedPreferences("native",MODE_PRIVATE).edit().putBoolean("darkTheme",dark).apply();applyTheme(dark);});}
         @JavascriptInterface public void chooseAlarmRingtone(){runOnUiThread(()->MainActivity.this.chooseAlarmRingtone());}
         @JavascriptInterface public String ringtoneInfo(){return RingtoneStore.info(MainActivity.this);}
         @JavascriptInterface public void previewRingtone(int volume){runOnUiThread(()->{
-            stopPreview();try{ringtonePreview=RingtoneStore.player(MainActivity.this);float gain=Math.max(0,Math.min(100,volume))/100f;ringtonePreview.setVolume(gain,gain);ringtonePreview.start();previewHandler.postDelayed(()->stopPreview(),ReminderTiming.duration(ringtonePreview.getDuration()));}catch(Exception error){stopPreview();message("铃声试听失败，请重新选择。");}
+            stopPreview();try{ringtonePreview=RingtoneStore.player(MainActivity.this);previewVolume=new RingtoneVolume(ringtonePreview);previewVolume.set(volume);ringtonePreview.start();previewHandler.postDelayed(()->stopPreview(),ReminderTiming.duration(ringtonePreview.getDuration()));}catch(Exception error){stopPreview();message("铃声试听失败，请重新选择。");}
         });}
         @JavascriptInterface public void stopRingtonePreview(){runOnUiThread(()->stopPreview());}
-        @JavascriptInterface public void setRingtoneVolume(int volume){runOnUiThread(()->{if(ringtonePreview!=null){float gain=Math.max(0,Math.min(100,volume))/100f;ringtonePreview.setVolume(gain,gain);}});}
+        @JavascriptInterface public void setRingtoneVolume(int volume){runOnUiThread(()->{if(previewVolume!=null)previewVolume.set(volume);});}
         @JavascriptInterface public String testVibration(){try{return VibrationHelper.start(MainActivity.this,false)?"ok":"unsupported";}catch(Exception error){return "blocked";}}
         @JavascriptInterface public void hapticFeedback(){runOnUiThread(()->web.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS));}
         @JavascriptInterface public void stopReminder(){StopReminderReceiver.stop(MainActivity.this);}
@@ -162,7 +164,7 @@ public class MainActivity extends Activity {
             if(!ReminderNotifications.allowed(MainActivity.this)){message("请先允许应用通知，再进行后台提醒测试。");new Bridge().requestNotifications();return;}
             AlarmManager manager=(AlarmManager)getSystemService(ALARM_SERVICE);
             if(Build.VERSION.SDK_INT>=31&&!manager.canScheduleExactAlarms()){message("请先允许精确提醒，再进行锁屏测试。");new Bridge().requestExactAlarms();return;}
-            Intent test=new Intent(MainActivity.this,AlarmReceiver.class).putExtra("title","测试提醒 · 请在通知栏或锁屏停止").putExtra("testReminder",true).putExtra("sound",true).putExtra("vibrate",true).putExtra("volume",70);
+            Intent test=new Intent(MainActivity.this,AlarmReceiver.class).putExtra("title","测试提醒 · 请在通知栏或锁屏停止").putExtra("testReminder",true).putExtra("sound",true).putExtra("vibrate",true).putExtra("volume",reminderVolume());
             PendingIntent pending=PendingIntent.getBroadcast(MainActivity.this,99001,test,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
             PendingIntent show=PendingIntent.getActivity(MainActivity.this,0,new Intent(MainActivity.this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
             manager.setAlarmClock(new AlarmManager.AlarmClockInfo(System.currentTimeMillis()+15000,show),pending);

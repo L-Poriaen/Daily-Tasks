@@ -127,3 +127,14 @@
 [data-theme="dark"] .trend-chart linearGradient stop:last-child{stop-color:#242a34}
 [data-theme="dark"] .distribution-chart>circle:first-child{stroke:#3b4552}
 [data-theme="dark"] :is(.release-downloads a,.history-version a){color:#e4c992}
+
+.completed-group{margin-top:18px;border-top:1px solid var(--line);padding-top:10px}.completed-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;color:var(--muted);font-size:13px;margin-bottom:8px}.completed-heading button{display:flex;align-items:center;gap:7px;min-width:64px;min-height:36px;padding:6px 4px 6px 12px;font-size:12px}.completed-heading .fold-arrow{border-left-width:4px;border-right-width:4px;border-top-width:5px}.completed-heading small{margin-left:5px}.completed-group .tasks{margin-top:7px}.completed-group .time-rail:after{bottom:0}.quadrant-panel .completed-heading{font-size:11px;gap:4px}.quadrant-panel .completed-heading button{min-width:52px;padding-left:4px}
+.settlement-status{color:var(--muted);font-size:12px;line-height:1.6;margin:0 0 16px}.settlement-status small{display:block;font-size:10px;margin-top:3px}
+.page-plan{touch-action:pan-y pinch-zoom}
+@media(max-width:700px){.completed-heading{padding-right:72px;flex-wrap:wrap;justify-content:flex-start;column-gap:16px;row-gap:2px}.completed-heading button{margin-left:auto}.quadrant-panel .completed-heading button{margin-left:0}}
+.page-calendar .calendar-month{--week-height:112px}.page-calendar .month-week,.page-calendar .month-day{height:var(--week-height);min-height:var(--week-height)}
+@media(max-width:700px) and (orientation:portrait){
+ .main.page-calendar,.main.page-calendar:has(.calendar-month),.main.page-calendar:has(.time-calendar){padding:12px 6px 90px;--calendar-chrome:285px;--calendar-min-row:84px}
+ .page-calendar .app-header{padding:0 10px;margin-bottom:8px}.page-calendar .date-toolbar{padding:0 6px;margin:8px 0}.page-calendar .view-switch{margin:0 6px 8px;gap:2px}.page-calendar .view-switch button{padding:6px 2px;font-size:11px;gap:3px}.page-calendar .view-switch svg{width:23px;height:23px}
+ .page-calendar .note-strip{display:none}.page-calendar .calendar-month{border-top:0}.page-calendar .calendar-month .weekdays{padding:6px 0 10px}.page-calendar .month-day{border-right:0;padding:5px 3px;gap:2px;flex-wrap:wrap;align-content:flex-start}.page-calendar .month-day b{font-size:19px}.page-calendar .month-day small{font-size:8px}.page-calendar .month-events{left:0;right:0;top:37px;gap:2px 2px}.page-calendar .month-event{font-size:10px;padding:1px 3px}.page-calendar .calendar-detail{padding:0 8px}.page-calendar .footer-note,.page-calendar .time-legend{padding:0 8px}.page-calendar .time-scroll{max-height:calc(100dvh - 260px)}
+}

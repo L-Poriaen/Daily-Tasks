@@ -5,8 +5,9 @@ import android.media.*;
 import android.os.*;
 public class ReminderService extends Service {
  android.media.session.MediaSession session;
+ RingtoneVolume playbackVolume;
  MediaPlayer player;PowerManager.WakeLock wakeLock;Handler handler=new Handler(Looper.getMainLooper());
- void stopMedia(){handler.removeCallbacksAndMessages(null);if(session!=null){session.setActive(false);session.release();session=null;}if(player!=null){player.release();player=null;}VibrationHelper.stop(this);if(wakeLock!=null&&wakeLock.isHeld())wakeLock.release();wakeLock=null;}
+ void stopMedia(){handler.removeCallbacksAndMessages(null);if(session!=null){session.setActive(false);session.release();session=null;}if(playbackVolume!=null){playbackVolume.release();playbackVolume=null;}if(player!=null){player.release();player=null;}VibrationHelper.stop(this);if(wakeLock!=null&&wakeLock.isHeld())wakeLock.release();wakeLock=null;}
  void finishReminder(){stopMedia();getSharedPreferences("native",MODE_PRIVATE).edit().remove("activeReminder").apply();stopForeground(true);stopSelf();}
  @Override public int onStartCommand(Intent intent,int flags,int startId){
   if(intent==null){stopSelf();return START_NOT_STICKY;}
@@ -59,10 +60,10 @@ public class ReminderService extends Service {
    // Duration is read even for vibration-only alarms.
    player=intent.getBooleanExtra("testReminder",false)?RingtoneStore.prepare(this,null):RingtoneStore.player(this);duration=ReminderTiming.duration(player.getDuration());
    if(wakeLock.isHeld())wakeLock.release();wakeLock.acquire(duration+15000);
-   if(intent.getBooleanExtra("sound",true)){float gain=Math.max(0,Math.min(100,intent.getIntExtra("volume",70)))/100f;player.setVolume(gain,gain);player.setOnCompletionListener(p->finishReminder());player.start();}
+   if(intent.getBooleanExtra("sound",true)){playbackVolume=new RingtoneVolume(player);playbackVolume.set(intent.getIntExtra("volume",70));player.setOnCompletionListener(p->finishReminder());player.start();}
    else{player.release();player=null;}
    getSharedPreferences("native",MODE_PRIVATE).edit().remove("reminderError").apply();
-  }catch(Exception error){if(player!=null){player.release();player=null;}getSharedPreferences("native",MODE_PRIVATE).edit().putString("reminderError","铃声播放失败，请重新选择本地音频。").apply();}
+  }catch(Exception error){if(playbackVolume!=null){playbackVolume.release();playbackVolume=null;}if(player!=null){player.release();player=null;}getSharedPreferences("native",MODE_PRIVATE).edit().putString("reminderError","铃声播放失败，请重新选择本地音频。").apply();}
   try{org.json.JSONObject active=new org.json.JSONObject();active.put("title",intent.getStringExtra("title"));active.put("until",System.currentTimeMillis()+duration);getSharedPreferences("native",MODE_PRIVATE).edit().putString("activeReminder",active.toString()).apply();}catch(Exception ignored){}
   if(intent.getBooleanExtra("vibrate",false))try{VibrationHelper.start(this,true);}catch(Exception ignored){}
   handler.postDelayed(()->finishReminder(),duration);

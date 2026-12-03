@@ -20,3 +20,10 @@ test('player loops short audio, plays long audio once, and stops manually or at 
   await player.play(null,50);player.stop();assert.equal(latest.playing,false);
  }finally{Object.assign(globalThis,old);}
 });
+
+test('web audio gain supports 200%, live adjustment and disconnection on stop',async()=>{
+ const saved={Audio:globalThis.Audio,AudioContext:globalThis.AudioContext};let latest,node,disconnected=0;
+ class Audio{constructor(){latest=this;this.duration=60;}async play(){}pause(){}removeAttribute(){}load(){}addEventListener(){}}
+ class AudioContext{createMediaElementSource(){return {connect(){},disconnect(){disconnected++;}};}createGain(){return node={gain:{value:0},connect(){},disconnect(){disconnected++;}};}async resume(){}}
+ try{globalThis.Audio=Audio;globalThis.AudioContext=AudioContext;const p=createRingtonePlayer();await p.play(null,200);assert.equal(latest.volume,1);assert.equal(node.gain.value,2);p.setVolume(150);assert.equal(node.gain.value,1.5);p.setVolume(0);assert.equal(node.gain.value,0);p.stop();assert.equal(disconnected,2);}finally{Object.assign(globalThis,saved);}
+});

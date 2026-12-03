@@ -1,5 +1,5 @@
-import {installTaskGestures} from './task-gestures.js';
-import {statsPeriod, shiftStatsPeriod, previousStatsPeriod, summarizeTasks} from './stats.js';
+import {installTaskGestures,installPlanSwipe} from './task-gestures.js';
+import {statsPeriod, shiftStatsPeriod, previousStatsPeriod, summarizeTasks, lastSettledDay, nextSettlement} from './stats.js';
 import {statsCards} from './stats-view.js';
 import { createRingtonePlayer } from './ringtone.js';
 import { APP_VERSION, SOUND_DEFAULTS, DEFAULT_UPDATE_REPOSITORY, fetchAvailableUpdates, fetchHistoricalApks, loadRingtone, storeRingtone } from './preferences.js';
@@ -8,7 +8,7 @@ import { QUADRANTS, compareListTasks, pad, dateKey, parseDate, validDate, addDay
 const nativeAndroid=window.DailyTasksAndroid||null;
 const $ = s => document.querySelector(s);
 const app = $('#app'), modalRoot = $('#modal-root');
-const today = dateKey();
+let today = dateKey();
 const STORAGE = 'personal-planner-v1';
 const clone = x => JSON.parse(JSON.stringify(x));
 const esc = x => String(x ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -65,6 +65,7 @@ try { const raw=localStorage.getItem(STORAGE); firstLaunch=raw===null; if(raw){c
 catch { storageError='本地数据读取失败。当前显示示例内容；请先导出备份，确认后再导入有效数据。'; }
 if(db.settings.layout==='timeline'){db.settings.layout='list';db.settings.showTimeline=true;}
 db.settings.showTimeline=Boolean(db.settings.showTimeline);
+db.settings.volume=Math.max(0,Math.min(200,Number(db.settings.volume)||0));
 db.settings.updateRepository=DEFAULT_UPDATE_REPOSITORY;
 db.settings.theme=db.settings.theme==='dark'?'dark':'light';
 db.trash=normalizeTrash(db.trash);
@@ -78,7 +79,8 @@ function applyTheme(){
   nativeAndroid?.setTheme?.(dark);
 }
 applyTheme();
-const statsState={mode:'week',anchor:today,start:today,end:today};
+const statsState={mode:'day',anchor:lastSettledDay(),start:lastSettledDay(),end:lastSettledDay()};
+const expandedDoneGroups=new Set();
 const collapsedSubtasks=new Set(), expandedCalendarWeeks=new Set(), expandedAllDays=new Set(), expandedEvents=new Set();
 const state={settingsSection:'',page:'plan',selected:today,view:'month',filter:'',scope:'all',listScope:'date',search:'',searchOpen:false};
 let draft=null, timeDraft=null, pickerMonth=today, dateAnchor=null, stack=[], toastTimer, persistenceBlocked=Boolean(storageError);
@@ -104,11 +106,17 @@ function card(t,key,hideAllDay=false){
     <div class="task-content"><button class="task-body" data-action="edit" data-id="${esc(t.id)}" data-date="${key}"><div class="task-title">${state.page==='plan'&&db.settings.layout==='list'&&t.pinned?'<small class="pin-label">置顶</small>':''}${esc(t.title)}${failed?'<small class="failed-label">失败</small>':''}</div>${t.notes?`<div class="task-notes">${esc(t.notes)}</div>`:''}<div class="task-meta"><span>${state.listScope==='date'&&state.page==='plan'&&t.dateMode!=='range'?'':displayDate+' '}${!t.dates.length||hideAllDay&&!t.time?'':timeLabel(t)}</span>${t.reminder!==null?icon('bell'):''}${t.repeat!=='none'?icon('repeat'):''}<span class="category-tag">${esc(t.category)}</span></div></button>${t.subtasks.length?`<div class="subtasks-heading"><span>${completed}/${t.subtasks.length}</span><button data-action="collapse-subtasks" data-id="${esc(t.id)}" data-date="${key}" aria-label="${collapsed?'展开':'收起'}子事项" aria-expanded="${!collapsed}"><span>${collapsed?'展开':'收起'}</span><i class="fold-arrow ${collapsed?'':'expanded'}"></i></button></div>${collapsed?'':`<div class="inline-subtasks">${t.subtasks.map((st,i)=>`<button class="inline-subtask ${subtaskDone(t,key,i)?'done':''}" data-action="toggle-subtask" data-id="${esc(t.id)}" data-date="${key}" data-index="${i}" aria-pressed="${subtaskDone(t,key,i)}" aria-label="${subtaskDone(t,key,i)?'取消完成':'完成'}子事项：${esc(st.text)}"><span class="subtask-check">${subtaskDone(t,key,i)?icon('check'):''}</span><span>${esc(st.text)}</span></button>`).join('')}</div>`}`:''}</div>
   </article>`;
 }
-function cards(tasks,key,timeline=false){
+function cards(tasks,key,timeline=false,group=''){
   if(!tasks.length)return `<div class="empty">${icon('leaf')}这里还留着一点空白<br>点右下角的 ＋，记下一件想做的事</div>`;
   const ordered=[...tasks].sort((a,b)=>completionOrder(a,b,key)||(timeline?Number(Boolean(b.pinned))-Number(Boolean(a.pinned))||Number(Boolean(a.time))-Number(Boolean(b.time)):0));
-  let shownAllDay=false;
-  return `<div class="tasks ${timeline?'timeline-list':''}">${ordered.map(t=>{const d=taskRef(t,key);if(!timeline)return card(t,d);const label=t.time||(shownAllDay?'':'全天');if(!t.time)shownAllDay=true;return `<div class="task-row ${!t.time?'all-day-task':''}"><div class="time-rail" style="${qStyle(t.quadrant)}">${label}</div>${card(t,d,true)}</div>`;}).join('')}</div>`;
+  const renderCards=list=>{
+    let shownAllDay=false;
+    return `<div class="tasks ${timeline?'timeline-list':''}">${list.map(t=>{const d=taskRef(t,key);if(!timeline)return card(t,d);const label=t.time||(shownAllDay?'':'全天');if(!t.time)shownAllDay=true;return `<div class="task-row ${!t.time?'all-day-task':''}"><div class="time-rail" style="${qStyle(t.quadrant)}">${label}</div>${card(t,d,true)}</div>`;}).join('')}</div>`;
+  };
+  const done=ordered.filter(t=>isDone(t,taskRef(t,key))),active=ordered.filter(t=>!isDone(t,taskRef(t,key)));
+  const groupKey=[state.page,state.listScope,state.view,state.filter,key,group].join(':');
+  const expanded=expandedDoneGroups.has(groupKey);
+  return `${active.length?renderCards(active):''}${done.length?`<section class="completed-group"><div class="completed-heading"><span>已完成 <small>${done.length} 项</small></span><button data-action="toggle-done-group" data-group="${esc(groupKey)}" aria-label="${expanded?'收起':'展开'}已完成计划" aria-expanded="${expanded}"><span>${expanded?'收起':'展开'}</span><i class="fold-arrow ${expanded?'expanded':''}"></i></button></div>${expanded?renderCards(done):''}</section>`:''}`;
 }
 function dateCell(key,selected=state.selected,action='select-date',outside=false){
   const tasks=visibleOn(key), colors=[...new Set(tasks.map(t=>q(t.quadrant).color))].slice(0,4);
@@ -137,6 +145,7 @@ function renderCalendar(){
 }
 function renderMonth(){
   const days=monthDays(state.selected), weeks=[];
+  const weekHeight=`max(var(--calendar-min-row,102px), calc((100dvh - var(--calendar-chrome,240px)) / ${days.length/7}))`;
   for(let i=0;i<days.length;i+=7){
     const row=days.slice(i,i+7),expanded=expandedCalendarWeeks.has(row[0]),limit=expanded?Math.max(3,db.tasks.length*7):3, lanes=Array.from({length:limit},()=>Array(7).fill(false)), events=[];
     const candidates=db.tasks.filter(t=>baseFilter(t)&&row.some(k=>occurs(t,k,db.settings)&&(db.settings.showDone||!isDone(t,k))));
@@ -150,8 +159,9 @@ function renderMonth(){
     }
     const used=Math.max(0,...lanes.map((l,n)=>l.some(Boolean)?n+1:0));
     const toggleRow=expanded?used+1:4;
+    const contentHeight=42+(used+(expanded||overflow.some(Boolean)?1:0))*20;
     row.forEach((key,j)=>{if(overflow[j]||expanded&&j===0)events.push(`<button class="month-overflow" style="grid-column:${j+1};grid-row:${toggleRow}" data-action="expand-week" data-week="${row[0]}" aria-expanded="${expanded}">${expanded?'收起 ▴':'展开 '+overflow[j]+' ▾'}</button>`);});
-    weeks.push(`<div class="month-week" style="--week-height:${expanded?Math.max(112,42+(used+1)*20):112}px"><div class="month-dates">${row.map(k=>`<button class="month-day ${k===today?'today':''} ${k===state.selected?'selected':''} ${k.slice(0,7)!==state.selected.slice(0,7)?'outside':''}" data-action="select-date" data-date="${k}" aria-label="${k}"><b>${+k.slice(8)}</b><small>${lunarLabel(k)}</small></button>`).join('')}</div><div class="month-events">${events.join('')}</div></div>`);
+    weeks.push(`<div class="month-week" style="--week-height:max(${weekHeight}, ${contentHeight}px)"><div class="month-dates">${row.map(k=>`<button class="month-day ${k===today?'today':''} ${k===state.selected?'selected':''} ${k.slice(0,7)!==state.selected.slice(0,7)?'outside':''}" data-action="select-date" data-date="${k}" aria-label="${k}"><b>${+k.slice(8)}</b><small>${lunarLabel(k)}</small></button>`).join('')}</div><div class="month-events">${events.join('')}</div></div>`);
   }
   return `<div class="calendar-month"><div class="weekdays">${['一','二','三','四','五','六','日'].map(x=>`<span>周${x}</span>`).join('')}</div>${weeks.join('')}</div><section class="calendar-detail"><h3>${+state.selected.slice(5,7)}月${+state.selected.slice(8)}日的安排</h3>${cards(visibleOn(state.selected).sort((a,b)=>sorting(a,b,state.selected)),state.selected)}</section>`;
 }
@@ -166,14 +176,14 @@ function renderPeriodList(){
   return `<section class="calendar-detail period-list" aria-label="当前时间段事项清单"><div class="period-list-heading"><h3>${days.length===1?'当日事项':'时段内全部事项'}</h3><small>${total} 条安排</small></div>${total?groups.filter(g=>g.tasks.length).map(({key,tasks})=>`<section class="agenda-day" data-date="${key}"><h4>${+key.slice(5,7)}月${+key.slice(8)}日 · ${weekdays[parseDate(key).getDay()]}<small>${tasks.length} 件</small></h4>${cards(tasks,key)}</section>`).join(''):'<div class="empty-mini">这段时间还没有安排事项</div>'}</section>`;
 }
 function renderPlanQuadrants(list){
-  return `<div class="quadrant-grid integrated-quadrants">${QUADRANTS.map(p=>{const tasks=list.filter(t=>t.quadrant===p.id);return `<section class="quadrant-panel" style="${qStyle(p.id)}"><header><h3>${p.name}</h3><span class="badge-count">${tasks.length}</span></header>${tasks.length?cards(tasks,state.selected):'<div class="empty-mini">暂无事项</div>'}<button class="icon-btn" data-action="add-quadrant" data-quadrant="${p.id}" aria-label="新增${p.name}事项">${icon('plus')}</button></section>`;}).join('')}</div>`;
+  return `<div class="quadrant-grid integrated-quadrants">${QUADRANTS.map(p=>{const tasks=list.filter(t=>t.quadrant===p.id);return `<section class="quadrant-panel" style="${qStyle(p.id)}"><header><h3>${p.name}</h3><span class="badge-count">${tasks.length}</span></header>${tasks.length?cards(tasks,state.selected,false,'quadrant-'+p.id):'<div class="empty-mini">暂无事项</div>'}<button class="icon-btn" data-action="add-quadrant" data-quadrant="${p.id}" aria-label="新增${p.name}事项">${icon('plus')}</button></section>`;}).join('')}</div>`;
 }
 function renderProfile(){
   const period=statsPeriod(statsState.mode,statsState.anchor,statsState);
   const previous=previousStatsPeriod(statsState.mode,period),now=Date.now();
   const current=summarizeTasks(db.tasks,period,db.settings,now,statsState.mode),old=summarizeTasks(db.tasks,previous,db.settings,now,statsState.mode);
-  const label=({week:'上周',month:'上月',year:'去年',custom:'上一时段'})[statsState.mode];
-  return `<div class="statistics"><div class="stats-period-switch" aria-label="统计周期">${[['week','周'],['month','月'],['year','年'],['custom','自定义']].map(([mode,name])=>`<button data-action="stats-mode" data-mode="${mode}" class="${statsState.mode===mode?'active':''}" aria-pressed="${statsState.mode===mode}">${name}</button>`).join('')}</div>${statsState.mode==='custom'?`<div class="stats-custom"><label>开始日期<input type="date" id="stats-start" value="${statsState.start}" aria-label="统计开始日期"></label><span>至</span><label>结束日期<input type="date" id="stats-end" value="${statsState.end}" aria-label="统计结束日期"></label></div>`:''}<div class="stats-date-range">${iconBtn('left','stats-previous','上一统计周期')}<strong>${period.start.slice(0,4)===period.end.slice(0,4)?period.start.replaceAll('-','.')+' - '+period.end.slice(5).replace('-','.'):period.start.replaceAll('-','.')+' - '+period.end.replaceAll('-','.')}</strong>${iconBtn('right','stats-next','下一统计周期')}</div>${statsCards(current,old,label)}</div>`;
+  const label=({day:'前一日',week:'上周',month:'上月',custom:'上一时段'})[statsState.mode];
+  return `<div class="statistics"><div class="stats-period-switch" aria-label="统计周期">${[['day','日'],['week','周'],['month','月'],['custom','自定义']].map(([mode,name])=>`<button data-action="stats-mode" data-mode="${mode}" class="${statsState.mode===mode?'active':''}" aria-pressed="${statsState.mode===mode}">${name}</button>`).join('')}</div>${statsState.mode==='custom'?`<div class="stats-custom"><label>开始日期<input type="date" id="stats-start" value="${statsState.start}" aria-label="统计开始日期"></label><span>至</span><label>结束日期<input type="date" id="stats-end" value="${statsState.end}" aria-label="统计结束日期"></label></div>`:''}<div class="stats-date-range">${iconBtn('left','stats-previous','上一统计周期')}<strong>${period.start===period.end?period.start.replaceAll('-','.'):period.start.slice(0,4)===period.end.slice(0,4)?period.start.replaceAll('-','.')+' - '+period.end.slice(5).replace('-','.'):period.start.replaceAll('-','.')+' - '+period.end.replaceAll('-','.')}</strong>${iconBtn('right','stats-next','下一统计周期')}</div>${statsCards(current,old,label)}</div>`;
 }
 function moveStats(amount){
   const period=statsPeriod(statsState.mode,statsState.anchor,statsState);
@@ -187,7 +197,7 @@ function renderSettings(){
 }
 function renderSettingsSection(){
   const section=state.settingsSection;
-  if(section==='sound')return `<div class="settings-stack"><section class="settings-card sound-settings"><label class="setting-toggle"><span>开启提醒</span><input id="reminders-enabled" type="checkbox" ${db.settings.remindersEnabled?'checked':''}></label><label class="setting-toggle"><span>播放铃声</span><input id="sound-enabled" type="checkbox" ${db.settings.soundEnabled?'checked':''}></label><div class="sound-file-row"><span class="serif">提醒铃声</span><small id="ringtone-name">${esc(ringtoneName())}</small></div><div class="sound-buttons"><button class="secondary" data-action="choose-ringtone">选择本地铃声</button><button class="secondary" data-action="preview-ringtone">试听</button><button class="secondary" data-action="stop-ringtone">停止</button><button class="secondary" data-action="reset-ringtone">恢复默认</button></div><input class="backup-input" id="ringtone-input" type="file" accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac"><label class="volume-setting" for="ringtone-volume"><span>铃声音量</span><output id="volume-output">${db.settings.volume}%</output></label><input id="ringtone-volume" class="volume-slider" type="range" min="0" max="100" step="1" value="${db.settings.volume}" aria-label="铃声音量"><label class="setting-toggle"><span>振动提示</span><input id="vibration-enabled" type="checkbox" ${db.settings.vibration?'checked':''}></label><button class="secondary" data-action="test-vibration">测试振动</button><p class="form-hint">默认铃声为 冰冰冰.mp3。铃声不足 30 秒时循环到 30 秒，超过 30 秒则完整播放；振动保持同样时长，可随时点按「停止提醒」关闭。自选铃声${nativeAndroid?'保存在本机应用中。选择本地铃声会打开系统闹钟铃声选择器。':'保存在当前浏览器中。'}${nativeAndroid?'允许通知及精确闹钟后，系统会独立在后台和锁屏时触发提醒。小米系统还需允许自启动并将省电策略设为无限制。':'网页需保持打开，声音和振动受设备与浏览器支持情况影响。'}</p><button class="secondary" data-action="notifications">${db.settings.notifications?'通知设置':'开启通知 / 系统设置'}</button>${nativeAndroid?`${nativeReminderStatus()}<div class="sound-buttons"><button class="secondary" data-action="test-background-reminder">15 秒后测试后台 / 锁屏停止</button><button class="secondary" data-action="android-exact">允许精确提醒</button><button class="secondary" data-action="android-power">解除后台省电限制</button><button class="secondary" data-action="android-lockscreen">锁屏闹钟显示设置</button><button class="secondary" data-action="android-battery">小米自启动与省电设置</button></div><p class="form-hint">当前提醒精度：${nativeAndroid.alarmStatus()==='exact'?'精确':'近似（请允许精确提醒）'}。后台预先安排未来 180 天内最多 500 条提醒，打开应用时刷新。</p>`:''}</section></div>`;
+  if(section==='sound')return `<div class="settings-stack"><section class="settings-card sound-settings"><label class="setting-toggle"><span>开启提醒</span><input id="reminders-enabled" type="checkbox" ${db.settings.remindersEnabled?'checked':''}></label><label class="setting-toggle"><span>播放铃声</span><input id="sound-enabled" type="checkbox" ${db.settings.soundEnabled?'checked':''}></label><div class="sound-file-row"><span class="serif">提醒铃声</span><small id="ringtone-name">${esc(ringtoneName())}</small></div><div class="sound-buttons"><button class="secondary" data-action="choose-ringtone">选择本地铃声</button><button class="secondary" data-action="preview-ringtone">试听</button><button class="secondary" data-action="stop-ringtone">停止</button><button class="secondary" data-action="reset-ringtone">恢复默认</button></div><input class="backup-input" id="ringtone-input" type="file" accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac"><label class="volume-setting" for="ringtone-volume"><span>铃声音量</span><output id="volume-output">${db.settings.volume}%</output></label><input id="ringtone-volume" class="volume-slider" type="range" min="0" max="200" step="1" value="${db.settings.volume}" aria-label="铃声音量"><label class="setting-toggle"><span>振动提示</span><input id="vibration-enabled" type="checkbox" ${db.settings.vibration?'checked':''}></label><button class="secondary" data-action="test-vibration">测试振动</button><p class="form-hint">音量支持 0–200%，100% 以上增强铃声音量，实际响度仍受手机闹钟音量影响。默认铃声为 冰冰冰.mp3。铃声不足 30 秒时循环到 30 秒，超过 30 秒则完整播放；振动保持同样时长，可随时点按「停止提醒」关闭。自选铃声${nativeAndroid?'保存在本机应用中。选择本地铃声会打开系统闹钟铃声选择器。':'保存在当前浏览器中。'}${nativeAndroid?'允许通知及精确闹钟后，系统会独立在后台和锁屏时触发提醒。小米系统还需允许自启动并将省电策略设为无限制。':'网页需保持打开，声音和振动受设备与浏览器支持情况影响。'}</p><button class="secondary" data-action="notifications">${db.settings.notifications?'通知设置':'开启通知 / 系统设置'}</button>${nativeAndroid?`${nativeReminderStatus()}<div class="sound-buttons"><button class="secondary" data-action="test-background-reminder">15 秒后测试后台 / 锁屏停止</button><button class="secondary" data-action="android-exact">允许精确提醒</button><button class="secondary" data-action="android-power">解除后台省电限制</button><button class="secondary" data-action="android-lockscreen">锁屏闹钟显示设置</button><button class="secondary" data-action="android-battery">小米自启动与省电设置</button></div><p class="form-hint">当前提醒精度：${nativeAndroid.alarmStatus()==='exact'?'精确':'近似（请允许精确提醒）'}。后台预先安排未来 180 天内最多 500 条提醒，打开应用时刷新。</p>`:''}</section></div>`;
   if(section==='data')return `<section class="settings-card"><h3>我的数据</h3><p>事项和设置保存在当前浏览器。更换设备或清理数据前，请先导出备份。本地铃声文件需要在新设备上重新选择。</p><button class="primary" data-action="export">导出备份</button><button class="secondary" data-action="import">导入备份</button><input type="file" class="backup-input" id="backup-input" accept="application/json,.json"></section>`;
   if(section==='display')return `<section class="settings-card"><h3>显示偏好</h3><label class="setting-toggle"><span>显示已完成事项</span><input type="checkbox" id="show-done" ${db.settings.showDone?'checked':''}></label><p>粉：重要且紧急 · 黄：重要不紧急<br>蓝：紧急不重要 · 绿：不重要不紧急</p></section>`;
   return `<section class="settings-card update-settings"><div class="installed-version"><span>当前版本</span><strong>v${APP_VERSION}</strong></div><label for="update-repository" class="repo-label">GitHub 更新仓库</label><p class="repo-star-note">GitHub开源项目，喜欢的话可以去点个star谢谢</p><input id="update-repository" class="repository-input" value="${esc(DEFAULT_UPDATE_REPOSITORY)}" readonly aria-readonly="true" aria-label="GitHub 更新仓库"><div class="sound-buttons"><button class="primary" data-action="check-update" ${updateState.loading?'disabled':''}>${updateState.loading?'正在检查…':'检查更新'}</button><button class="secondary" data-action="older-versions" ${historyState.loading?'disabled':''}>${historyState.loading?'正在加载…':'返回旧版'}</button></div><p class="form-hint">列出官方 GitHub 仓库中所有高于当前版本的可用版本，每个版本提供 APK 下载；列表获取失败时尝试备用地址。下载 APK 后按系统提示覆盖安装。</p><div id="update-result" aria-live="polite">${renderUpdateResult()}</div>${renderHistory()}</section>`;
@@ -346,6 +356,7 @@ function undoFailure(id,date){
 }
 const actions={
   'stats-mode':b=>{statsState.mode=b.dataset.mode;render();},
+  'toggle-done-group':b=>{const key=b.dataset.group;if(expandedDoneGroups.has(key))expandedDoneGroups.delete(key);else expandedDoneGroups.add(key);render();},
   'stats-previous':()=>moveStats(-1),
   'stats-next':()=>moveStats(1),
   'navigate':b=>{stopRingtonePreview();state.page=b.dataset.page;state.settingsSection='';state.search='';state.searchOpen=false;render();},
@@ -367,7 +378,7 @@ const actions={
   'add-at':b=>openEditor(null,b.dataset.date,b.dataset.time),
   'add-quadrant':b=>{openEditor(null,state.listScope==='undated'?'':state.selected);draft.quadrant=+b.dataset.quadrant;drawSheet();},
   'edit':b=>{const t=db.tasks.find(t=>t.id===b.dataset.id);if(t){stack=[];openEditor(t,b.dataset.date);}},
-  'toggle':b=>{const t=db.tasks.find(t=>t.id===b.dataset.id);if(t){toggleDone(t,b.dataset.date);persist();render();}},
+  'toggle':b=>{const t=db.tasks.find(t=>t.id===b.dataset.id);if(t){toggleDone(t,b.dataset.date);expandedDoneGroups.clear();persist();render();}},
   'search':()=>{state.searchOpen=!state.searchOpen;if(!state.searchOpen)state.search='';render();$('#search-input')?.focus();},
   'categories':()=>pushSheet('categories'),
   'filter-select':b=>{state.filter=b.dataset.category;closeSheet();render();},
@@ -494,7 +505,7 @@ function applyImport(replace){
   if(replace){download(`Daily Tasks-导入前备份-${Date.now()}.json`,JSON.stringify(db,null,2));db.tasks=data.tasks;db.trash=normalizeTrash(data.trash);db.reminded={};
     if(['light','dark'].includes(data.settings?.theme))db.settings.theme=data.settings.theme;
     for(const key of ['remindersEnabled','soundEnabled','vibration'])if(typeof data.settings?.[key]==='boolean')db.settings[key]=data.settings[key];
-    if(Number.isInteger(data.settings?.volume)&&data.settings.volume>=0&&data.settings.volume<=100)db.settings.volume=data.settings.volume;
+    if(Number.isInteger(data.settings?.volume)&&data.settings.volume>=0&&data.settings.volume<=200)db.settings.volume=data.settings.volume;
     db.settings.updateRepository=DEFAULT_UPDATE_REPOSITORY;
     if(['priority','early','late'].includes(data.settings?.sortMode))db.settings.sortMode=data.settings.sortMode;
     if(typeof data.settings?.showDone==='boolean')db.settings.showDone=data.settings.showDone;
@@ -594,5 +605,22 @@ actions['gesture-pin']=()=>{const task=gestureTask;closeTaskActions();if(task)ch
 actions['gesture-fail']=()=>{const task=gestureTask;closeTaskActions();if(task)chooseTaskAction(task,'fail');};
 actions['gesture-delete']=()=>{const task=gestureTask;closeTaskActions();if(task)chooseTaskAction(task,'delete');};
 installTaskGestures({open:openTaskActions,close:closeTaskActions,choose:chooseTaskAction});
+let scheduleScope='date';
+installPlanSwipe({enabled:()=>state.page==='plan'&&!stack.length&&!gestureTask,
+  switchPage:direction=>{
+    if(direction==='left'&&state.listScope!=='undated'){scheduleScope=state.listScope;state.listScope='undated';render();}
+    else if(direction==='right'&&state.listScope==='undated'){state.listScope=scheduleScope;render();}
+  }});
+let settlementTimer,lastSettlement=lastSettledDay();
+function refreshSettlement(){
+  const settled=lastSettledDay(),changed=settled!==lastSettlement;today=dateKey();
+  if(changed&&statsState.mode==='day'&&statsState.anchor===lastSettlement)statsState.anchor=settled;
+  lastSettlement=settled;
+  if(state.page==='profile')render();
+  clearTimeout(settlementTimer);settlementTimer=setTimeout(refreshSettlement,Math.max(1,nextSettlement()-Date.now()+50));
+}
+refreshSettlement();
+window.addEventListener('focus',refreshSettlement);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshSettlement();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeTaskActions();});
 const standardBack=window.dailyTasksBack;window.dailyTasksBack=()=>{if(gestureTask){closeTaskActions();return true;}return standardBack();};
